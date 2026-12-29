@@ -84,6 +84,7 @@ function openMapRace(invite = null) {
  $('#passportPage').hidden = true;
  $('#workspace').hidden = false;
  document.body.classList.add('map-race-open');
+ $('#resetMap').setAttribute('aria-label', 'Fit region');
  $('#worldMap').setAttribute('aria-label', 'Race map. Type country names to fill it or select an outline to name it.');
  page = 'race';
  $$('[data-page]').forEach(button => button.classList.toggle('active', button.dataset.page === 'race'));
@@ -136,6 +137,7 @@ function leaveMapRace() {
  $('#studyRegionCaption').textContent = 'YOUR STUDY REGION';
  $('#worldMap').setAttribute('aria-label', 'Interactive world map. Select a country to explore. Use the country list for keyboard access.');
  document.body.classList.remove('map-race-open');
+ $('#resetMap').setAttribute('aria-label', 'Reset map view');
  clearMapRaceLink();
 }
 

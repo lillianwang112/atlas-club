@@ -88,3 +88,18 @@
  margin-top: .85rem;
  color: var(--green);
 }
+
+.race-reset-label, .map-race-open .map-reset-icon {
+ display: none;
+}
+
+.map-race-open .race-reset-label {
+ display: inline;
+}
+
+.map-race-open #resetMap {
+ width: auto;
+ padding: 0 .55rem;
+ white-space: nowrap;
+ font-size: .875rem;
+}
