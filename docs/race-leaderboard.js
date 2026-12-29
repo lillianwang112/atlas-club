@@ -1,12 +1,6 @@
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import {getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import {collection, doc, getDoc, getFirestore, limit, onSnapshot, orderBy, query, runTransaction} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
-import {firebaseConfig} from './race-firebase-config.js';
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-const provider = new GoogleAuthProvider();
+import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {collection, doc, getDoc, limit, onSnapshot, orderBy, query, runTransaction} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import {auth, db, signInToAtlas, signOutOfAtlas} from './atlas-firebase.js';
 const board = document.querySelector('#raceLeaderboard');
 const status = board.querySelector('#raceBoardStatus');
 const accountStatus = board.querySelector('#raceAccountStatus');
@@ -57,7 +51,7 @@ onAuthStateChanged(auth, async user => {
 login.onclick = async () => {
  login.disabled = true;
  try {
-  await signInWithPopup(auth, provider);
+  await signInToAtlas();
  } catch (error) {
   if (error.code !== 'auth/popup-closed-by-user') {
    accountStatus.textContent = error.code === 'auth/popup-blocked'
@@ -71,7 +65,7 @@ login.onclick = async () => {
 
 logout.onclick = async () => {
  try {
-  await signOut(auth);
+  await signOutOfAtlas();
   pendingScore = undefined;
  } catch {
   accountStatus.textContent = 'Couldn’t sign out. Try again.';

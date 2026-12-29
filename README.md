@@ -18,6 +18,12 @@ The web app is served by GitHub Pages. Firebase Authentication and Firestore sup
 
 To run locally, use `python3 -m http.server 8000 --directory docs` and visit `http://localhost:8000/`. Run `node checks.cjs` for the geography and quiz checks.
 
+## Account progress
+
+Sign in with Google from the header to sync your passport, XP, streak, review deck, recall boards, flashcards and other study progress. If you already have guest progress on this browser, open **Account** and choose **Import browser progress** once to combine it with the account’s progress. Guest progress stays available when you sign out. Display and pronunciation preferences and private race bests are saved on each device.
+
+Account progress lives in the private Firestore collection `learningProgressV1`. Firestore’s local cache queues changes when a signed-in device loses its connection. Regular updates patch the fields that changed and use atomic increments for XP and answer counts. Import runs as a transaction with a per-browser receipt to prevent duplicate imports.
+
 ## Features
 
 - D3 / Natural Earth atlas with pan, zoom, small-country dots and an accessible country list.

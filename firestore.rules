@@ -19,6 +19,26 @@ service cloud.firestore {
       ];
     }
 
+    match /learningProgressV1/{uid} {
+      allow get: if owns(uid);
+      allow create, update: if owns(uid)
+        && request.resource.data.keys().hasOnly(['data'])
+        && request.resource.data.data is map
+        && request.resource.data.data.version == 1
+        && request.resource.data.data.keys().hasOnly([
+          'version', 'xp', 'answered', 'correct', 'visited', 'skills', 'reviews', 'days',
+          'region', 'recallBoards', 'adminCountry', 'atlasDetail', 'adminSkills',
+          'adminMistakes', 'adminRecall', 'flashcards', 'naming'
+        ]);
+
+      match /imports/{browserId} {
+        allow get: if owns(uid);
+        allow create: if owns(uid)
+          && request.resource.data.keys().hasOnly(['importedAt'])
+          && request.resource.data.importedAt == request.time;
+      }
+    }
+
     match /raceProfiles/{uid} {
       allow get: if owns(uid);
       allow create: if owns(uid)

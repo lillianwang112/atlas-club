@@ -11,9 +11,17 @@ const CORE=['map','capital','flag','border','language','region'];
 const CAPITAL_EXCLUDE=new Set(['PSE','ISR','ZAF','BOL','NLD','LKA','SWZ','NRU','CHE','IDN']);
 const TRIVIA={"JOR":["Which ancient rock-cut city is in Jordan?","Petra",["Pompeii","Angkor","Machu Picchu"]],"EGY":["Which ancient monument complex is in Egypt?","The Pyramids of Giza",["Stonehenge","The Colosseum","The Acropolis"]],"IRN":["Which ancient ceremonial city is in Iran?","Persepolis",["Petra","Pompeii","Troy"]],"IRQ":["Which ancient city stood in present-day Iraq?","Babylon",["Carthage","Athens","Memphis"]],"LBN":["Which tree appears on Lebanon’s flag?","Cedar",["Maple","Oak","Palm"]],"ARE":["Which city is home to the Burj Khalifa?","Dubai",["Abu Dhabi","Doha","Riyadh"]],"SAU":["Which holy city is in Saudi Arabia?","Mecca",["Amman","Muscat","Cairo"]],"QAT":["Which city is home to Qatar’s Museum of Islamic Art?","Doha",["Kuwait City","Manama","Muscat"]],"TUR":["Which city straddles Europe and Asia across the Bosporus?","Istanbul",["Ankara","Athens","Beirut"]],"OMN":["Which sea borders Oman?","Arabian Sea",["Baltic Sea","Caribbean Sea","North Sea"]],"BHR":["Bahrain’s name refers to which geographic idea in Arabic?","Two seas",["Seven hills","Golden desert","Great mountain"]],"KWT":["Which landmark is in Kuwait City?","Kuwait Towers",["Burj Khalifa","Petronas Towers","CN Tower"]],"SYR":["Which of these is an ancient city in Syria?","Aleppo",["Luxor","Isfahan","Bursa"]],"YEM":["Which strait lies between Yemen and the Horn of Africa?","Bab el-Mandeb",["Strait of Gibraltar","Strait of Malacca","Strait of Dover"]],"CYP":["Which sea surrounds Cyprus?","Mediterranean Sea",["Red Sea","Arabian Sea","Black Sea"]],"FRA":["Which landmark is in France?","Eiffel Tower",["Leaning Tower of Pisa","Brandenburg Gate","Big Ben"]],"ITA":["Which ancient landmark is in Rome?","The Colosseum",["The Parthenon","Stonehenge","Petra"]],"GRC":["Which ancient landmark overlooks Athens?","The Acropolis",["The Colosseum","Machu Picchu","Angkor Wat"]],"CHN":["Which landmark is in China?","The Great Wall",["Angkor Wat","Taj Mahal","Himeji Castle"]],"IND":["Which landmark is in India?","Taj Mahal",["Borobudur","Angkor Wat","Forbidden City"]],"JPN":["Which mountain is a famous symbol of Japan?","Mount Fuji",["Mount Kilimanjaro","Mount Elbrus","Mount Ararat"]],"NPL":["What is distinctive about Nepal’s national flag?","It has two triangular pennants",["It is entirely blue","It is a circle","It has a maple leaf"]],"AUS":["Which natural feature is off Australia’s northeast coast?","Great Barrier Reef",["Galápagos Islands","Maldives","Bermuda"]],"NZL":["New Zealand’s Māori name is commonly written as…","Aotearoa",["Suomi","Nippon","Hellas"]],"BRA":["Which city is home to Christ the Redeemer?","Rio de Janeiro",["São Paulo","Brasília","Salvador"]],"PER":["Which archaeological site is in Peru?","Machu Picchu",["Chichén Itzá","Tikal","Easter Island"]],"MEX":["Which archaeological site is in Mexico?","Chichén Itzá",["Machu Picchu","Angkor Wat","Petra"]],"USA":["Which natural landmark is in the United States?","Grand Canyon",["Victoria Falls","Mount Fuji","Table Mountain"]],"CAN":["Which leaf appears on Canada’s national flag?","Maple",["Olive","Oak","Cedar"]],"ARG":["Which mountain range runs along Argentina’s western border?","Andes",["Alps","Himalayas","Atlas"]],"CHE":["Which mountain range is strongly associated with Switzerland?","Alps",["Andes","Atlas","Urals"]],"TZA":["Which famous mountain is in Tanzania?","Mount Kilimanjaro",["Mount Kenya","Mount Fuji","Mount Everest"]],"ZAF":["Which flat-topped mountain overlooks Cape Town?","Table Mountain",["Mount Elgon","Mount Sinai","Mount Etna"]],"MAR":["Which mountain range crosses Morocco?","Atlas Mountains",["Alps","Andes","Caucasus"]],"ISL":["Which feature is Iceland particularly known for?","Geysers and volcanoes",["Tropical coral atolls","Sahara sand dunes","Equatorial rainforest"]],"GBR":["Which river flows through London?","Thames",["Seine","Danube","Tiber"]],"ESP":["Which city is home to the Sagrada Família?","Barcelona",["Madrid","Seville","Valencia"]],"PRT":["Which ocean borders mainland Portugal to the west?","Atlantic Ocean",["Pacific Ocean","Indian Ocean","Arctic Ocean"]],"RUS":["Which mountain range traditionally helps divide Europe and Asia?","Ural Mountains",["Andes","Pyrenees","Atlas Mountains"]],"KEN":["Which major circle of latitude crosses Kenya?","Equator",["Arctic Circle","Antarctic Circle","Tropic of Capricorn"]],"MDG":["Madagascar lies in which ocean?","Indian Ocean",["Atlantic Ocean","Pacific Ocean","Arctic Ocean"]],"IDN":["Which country is home to the island of Java?","Indonesia",["Philippines","Malaysia","Japan"]],"THA":["Which city is Thailand’s capital, also known as Krung Thep?","Bangkok",["Hanoi","Vientiane","Phnom Penh"]]};
 const VERSION=1, STORE='atlas-club-v1';
-let saved;
-try{saved=JSON.parse(localStorage.getItem(STORE))}catch(e){}
-let progress=saved?.version===VERSION?saved:{version:VERSION,xp:0,answered:0,correct:0,visited:[],skills:{},reviews:{},days:[],region:'Middle East'};
+function emptyProgress(scope='Middle East'){
+ return {version:VERSION,xp:0,answered:0,correct:0,visited:[],skills:{},reviews:{},days:[],region:scope};
+}
+function readGuestProgress(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(STORE));
+  if(saved?.version===VERSION)return {...emptyProgress(),...saved};
+ }catch(e){}
+ return emptyProgress();
+}
+let progress=readGuestProgress(),progressSync,progressAccountOpen=false;
 let countries=[],byCode={},byID={},features=[],projection,path,mapLayer,labelLayer,dotLayer,zoom,svg,currentTransform=d3.zoomIdentity;
 let page='learn',region=progress.region||'Middle East',selected=null,mode='mixed',roundLength=10,session=null,showLabels=true,mapReady=false,currentQuestion=null,quizAnswered=false,hinted=false,answerCode=null,passportFilter='all';
 const flag=c=>`flags/${c.iso.toLowerCase()}.svg`;
@@ -25,7 +33,76 @@ const names=a=>a.map(k=>byCode[k]?.name).filter(Boolean).join(', ');
 const pool=()=>countries.filter(c=>countryInScope(c,region));
 const regionNames=()=>availableStudyRegions();
 const reviewEntries=()=>Object.values(progress.reviews);
-function persist(){try{localStorage.setItem(STORE,JSON.stringify(progress))}catch(e){toast('Browser storage is full or unavailable; keep this tab open to retain progress.')}}
+function persist(){if(progressSync?.saveAccountProgress(progress))return;try{localStorage.setItem(STORE,JSON.stringify(progress))}catch(e){toast('Browser storage is full or unavailable; keep this tab open to retain progress.')}}
+function applyAtlasProgress(data,{switchAccount=false,loadRegion=false,signedIn=true}={}){
+ if(switchAccount){
+  progressAccountOpen=signedIn;
+  if(page!=='race'){
+   session=null;currentQuestion=null;recallState=null;flashState=null;namingState=null;
+   if(adminState)exitAdmin(false);
+  }
+ }
+ const previous=progress;
+ progress=structuredClone(data);
+ if(switchAccount||loadRegion&&(page==='race'||page==='learn'&&!adminState&&!selected)){
+  const scope=regionNames().includes(progress.region)?progress.region:'Middle East';
+  if(recallState?.race)recallState.race.previousRegion=scope;
+  else if(scope!==region){region=scope;$('#regionSelect').value=scope;loadRegion=true}
+ }
+ updateStats();
+ if(switchAccount&&page!=='race'){
+  setPage(page==='passport'?'passport':'learn');
+ }else if(page==='passport'){
+  if(previous.answered!==progress.answered||previous.correct!==progress.correct
+     ||JSON.stringify(previous.visited)!==JSON.stringify(progress.visited)
+     ||JSON.stringify(previous.skills)!==JSON.stringify(progress.skills)){
+   const search=$('#passportSearch');
+   const query=search?.value||'';
+   const focused=search&&document.activeElement===search;
+   renderPassport();
+   $('#passportSearch').value=query;
+   if(query)renderPassportGrid();
+   if(focused)$('#passportSearch').focus({preventScroll:true});
+  }
+ }else if(page==='review'&&JSON.stringify(previous.reviews)!==JSON.stringify(progress.reviews)){
+  renderReview();
+ }else if(loadRegion&&page==='learn'&&!adminState&&!selected){
+  renderLearn();paintMap();focusRegion();
+ }
+ restoreSyncedBoards();
+}
+function restoreSyncedBoards(){
+ if(recallState&&!recallState.race){
+  const board={found:[],assisted:[],...progress.recallBoards?.[recallState.region]};
+  if(JSON.stringify([recallState.found,recallState.assisted])!==JSON.stringify([board.found,board.assisted])){
+   const draft=$('#recallInput')?.value;
+   recallState.found=[...board.found];recallState.assisted=[...board.assisted];
+   if(recallState.found.includes(recallState.target))recallState.target=null;
+   renderRecallPanel();paintMap();
+   if(draft&&!$('#recallInput').disabled)$('#recallInput').value=draft;
+  }
+ }
+ if(adminState?.recall){
+  const recall=adminState.recall;
+  const board={found:[],helped:[],...progress.adminRecall?.[recall.key]};
+  if(JSON.stringify([recall.found,recall.helped])!==JSON.stringify([board.found,board.helped])){
+   const draft=$('#adminRecallInput')?.value;
+   recall.found=[...board.found];recall.helped=[...board.helped];
+   if(recall.found.includes(recall.target))recall.target=null;
+   renderAdminRecallPanel();renderAdminMap();
+   if(draft&&!$('#adminRecallInput').disabled)$('#adminRecallInput').value=draft;
+  }
+ }
+ if(page==='naming'&&namingState){
+  const board={found:[],...progress.naming?.boards?.[namingBoardKey(namingState)]};
+  if(JSON.stringify(namingState.found)!==JSON.stringify(board.found)){
+   const draft=$('#namingInput')?.value;
+   namingState.found=[...board.found];namingState.finished=namingState.found.length===namingState.targets.length;
+   renderNamingBoard();
+   if(draft&&$('#namingInput')&&!$('#namingInput').disabled)$('#namingInput').value=draft;
+  }
+ }
+}
 function toast(s){$('#toast').textContent=s;$('#toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').classList.remove('show'),3200)}
 function markDay(){if(!progress.days.includes(today()))progress.days.push(today())}
 function streak(){let n=0,d=new Date();if(!progress.days.includes(today()))d.setDate(d.getDate()-1);while(progress.days.includes(d.toLocaleDateString('en-CA'))){n++;d.setDate(d.getDate()-1)}return n}
@@ -152,7 +229,7 @@ function answer(value){
 }
 function finishRound(){
  if(!session)return;session.finished=true;currentQuestion=null;showLabels=true;setLabels();$('#regionSelect').disabled=false;const answered=Math.min(session.index+(quizAnswered?1:0),session.questions.length);$('#mapTitle').textContent='A LITTLE MORE OF THE WORLD, UNLOCKED';
- $('#sidePanel').innerHTML=`<div class="panel-content"><span class="tag">ROUND COMPLETE · KEEP THE CURIOSITY</span><h2>Look how far<br>you’ve traveled.</h2><div class="result-score">${session.correct}<small> / ${answered}</small></div><div class="result-label">correct answers · ${session.xp} XP earned</div><p>${answered===0?'A new adventure is waiting whenever you’re ready.':session.correct/answered>=.8?'Your mental map just got a little sharper. Ready for another corner of the world?':'The questions you miss are the ones worth revisiting. They’re waiting in your review deck.'}</p>${session.misses.length?`<div class="session-misses">${session.misses.map(q=>`<button data-result-country="${q.c.code}"><span>${esc(q.c.name)}</span><span>${esc(MODES[q.type][1])} ↗</span></button>`).join('')}</div>`:''}<button class="primary" id="playAgain">Another little adventure <span>↗</span></button><button class="secondary" id="reviewNow" style="width:100%;margin-top:10px">Open your review deck · ${reviewEntries().length}</button><p class="panel-foot">Progress saved in this browser.</p></div>`;
+ $('#sidePanel').innerHTML=`<div class="panel-content"><span class="tag">ROUND COMPLETE · KEEP THE CURIOSITY</span><h2>Look how far<br>you’ve traveled.</h2><div class="result-score">${session.correct}<small> / ${answered}</small></div><div class="result-label">correct answers · ${session.xp} XP earned</div><p>${answered===0?'A new adventure is waiting whenever you’re ready.':session.correct/answered>=.8?'Your mental map just got a little sharper. Ready for another corner of the world?':'The questions you miss are the ones worth revisiting. They’re waiting in your review deck.'}</p>${session.misses.length?`<div class="session-misses">${session.misses.map(q=>`<button data-result-country="${q.c.code}"><span>${esc(q.c.name)}</span><span>${esc(MODES[q.type][1])} ↗</span></button>`).join('')}</div>`:''}<button class="primary" id="playAgain">Another little adventure <span>↗</span></button><button class="secondary" id="reviewNow" style="width:100%;margin-top:10px">Open your review deck · ${reviewEntries().length}</button><p class="panel-foot">Progress saved.</p></div>`;
  $('#playAgain').onclick=()=>{session=null;setPage('play')};$('#reviewNow').onclick=()=>{session=null;setPage('review')};$$('[data-result-country]').forEach(b=>b.onclick=()=>{session=null;selectCountry(b.dataset.resultCountry)});paintMap();focusRegion();
 }
 function renderReview(){const entries=reviewEntries().sort((a,b)=>a.due-b.due),due=entries.filter(r=>r.due<=Date.now());
@@ -161,8 +238,8 @@ function renderReview(){const entries=reviewEntries().sort((a,b)=>a.due-b.due),d
 }
 function renderPassport(){
  const confident=countries.filter(c=>isConfident(c.code)).length;
- $('#passportPage').innerHTML=`<div class="passport-head"><div><h2>Your passport to knowing the world.</h2><p>No stamps needed. Just one little discovery at a time.</p></div><select id="passportFilter" aria-label="Filter passport"><option value="all">All 195 countries</option><option value="explored">Explored countries</option><option value="unexplored">Still to discover</option><option value="confident">Confident countries</option></select></div><div class="passport-stats"><div class="stat-card"><strong>${progress.visited.length}</strong><small>COUNTRIES EXPLORED</small></div><div class="stat-card"><strong>${confident}</strong><small>COUNTRIES CONFIDENT</small></div><div class="stat-card"><strong>${progress.answered?Math.round(progress.correct/progress.answered*100):0}%</strong><small>LIFETIME ACCURACY</small></div><div class="stat-card"><strong>${progress.answered}</strong><small>QUESTIONS ANSWERED</small></div></div><div class="inline-note">Six bars, six connections: location · capital · flag · borders · language · region. Two unaided correct answers make each skill confident. Complex capitals are studied in country cards and do not block a country’s confidence.</div><div class="country-toolbar"><h3>Your growing mental map</h3><input class="search" id="passportSearch" type="search" placeholder="Find a country…" aria-label="Search passport"></div><div class="passport-grid" id="passportGrid"></div><button class="reset-progress" id="resetProgress">Reset this browser’s progress</button>`;
- $('#passportFilter').value=passportFilter;$('#passportFilter').onchange=()=>{passportFilter=$('#passportFilter').value;renderPassportGrid()};$('#passportSearch').oninput=renderPassportGrid;$('#resetProgress').onclick=()=>{if(confirm('Permanently reset all Atlas Club XP, answers and review cards in this browser?')){progress={version:VERSION,xp:0,answered:0,correct:0,visited:[],skills:{},reviews:{},days:[],region};persist();updateStats();renderPassport();toast('A fresh page in your atlas.')}};renderPassportGrid();
+ $('#passportPage').innerHTML=`<div class="passport-head"><div><h2>Your passport to knowing the world.</h2><p>No stamps needed. Just one little discovery at a time.</p></div><select id="passportFilter" aria-label="Filter passport"><option value="all">All 195 countries</option><option value="explored">Explored countries</option><option value="unexplored">Still to discover</option><option value="confident">Confident countries</option></select></div><div class="passport-stats"><div class="stat-card"><strong>${progress.visited.length}</strong><small>COUNTRIES EXPLORED</small></div><div class="stat-card"><strong>${confident}</strong><small>COUNTRIES CONFIDENT</small></div><div class="stat-card"><strong>${progress.answered?Math.round(progress.correct/progress.answered*100):0}%</strong><small>LIFETIME ACCURACY</small></div><div class="stat-card"><strong>${progress.answered}</strong><small>QUESTIONS ANSWERED</small></div></div><div class="inline-note">Six bars, six connections: location · capital · flag · borders · language · region. Two unaided correct answers make each skill confident. Complex capitals are studied in country cards and do not block a country’s confidence.</div><div class="country-toolbar"><h3>Your growing mental map</h3><input class="search" id="passportSearch" type="search" placeholder="Find a country…" aria-label="Search passport"></div><div class="passport-grid" id="passportGrid"></div><button class="reset-progress" id="resetProgress">${progressAccountOpen?'Reset account progress':'Reset this browser’s progress'}</button>`;
+ $('#passportFilter').value=passportFilter;$('#passportFilter').onchange=()=>{passportFilter=$('#passportFilter').value;renderPassportGrid()};$('#passportSearch').oninput=renderPassportGrid;$('#resetProgress').onclick=()=>{if(confirm(progressAccountOpen?'Permanently reset your Atlas Club learning progress on all signed-in devices?':'Permanently reset Atlas Club learning progress saved in this browser?')){progress=emptyProgress(region);if(!progressSync?.resetAccountProgress(progress))persist();updateStats();renderPassport();toast('A fresh page in your atlas.')}};renderPassportGrid();
 }
 function renderPassportGrid(){const query=($('#passportSearch').value||'').toLowerCase();let filtered=countries.filter(c=>c.name.toLowerCase().includes(query));if(passportFilter==='explored')filtered=filtered.filter(c=>progress.visited.includes(c.code));if(passportFilter==='unexplored')filtered=filtered.filter(c=>!progress.visited.includes(c.code));if(passportFilter==='confident')filtered=filtered.filter(c=>isConfident(c.code));$('#passportGrid').innerHTML=filtered.length?filtered.map(c=>`<button class="passport-country ${progress.visited.includes(c.code)?'explored':''} ${isConfident(c.code)?'confident':''}" data-passport-country="${c.code}"><img src="${flag(c)}" alt=""><b>${esc(c.name)}</b><small>${esc(c.group)}</small><div class="skill-dots">${CORE.map(t=>`<span class="${t==='capital'&&CAPITAL_EXCLUDE.has(c.code)?'waived':skill(c.code,t)>=2?'done':skill(c.code,t)?'some':''}" title="${MODES[t][1]}: ${t==='capital'&&CAPITAL_EXCLUDE.has(c.code)?'See country note':skill(c.code,t)+'/2'}"></span>`).join('')}</div></button>`).join(''):'<p class="region-note">No countries here yet. A short round is a good start.</p>';$$('[data-passport-country]').forEach(b=>b.onclick=()=>selectCountry(b.dataset.passportCountry));}
 function setupMap(world){
@@ -200,6 +277,11 @@ async function init(){try{
  $$('[data-page]').forEach(b=>b.onclick=e=>{e.preventDefault();setPage(b.dataset.page)});$('.brand').onclick=e=>{e.preventDefault();setPage('learn')};$('.wordmark').onclick=e=>{e.preventDefault();setPage('learn')};$('#helpBtn').onclick=openInfo;$('#sourcesBtn').onclick=openInfo;$('.dialog-close').onclick=()=>$('#infoDialog').close();$('#infoDialog').onclick=e=>{if(e.target===$('#infoDialog')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.target.close()}};
  $('#countryContextBack').onclick=focusRegion;$('#labelsBtn').onclick=()=>{showLabels=!showLabels;setLabels()};$('#zoomIn').onclick=()=>svg.call(zoom.scaleBy,1.6);$('#zoomOut').onclick=()=>svg.call(zoom.scaleBy,.625);$('#resetMap').onclick=()=>{if(adminState){focusRegion();return}if(selectedFeature){focusFeature(geoFeatures.find(f=>f.id===selectedFeature));return}if(recallState){focusRegion();return}if(currentQuestion&&!quizAnswered)focusRegion();else selected?focusCountry(selected):focusRegion()};
  document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName)||$('#infoDialog').open)return;if(!session||session.finished)return;if(e.key==='Enter'&&quizAnswered){e.preventDefault();$('#nextQuestion')?.click()}if(!quizAnswered&&/^[1-4]$/.test(e.key)&&currentQuestion.type!=='map'){const a=currentQuestion.choices[+e.key-1];if(a!==undefined)answer(a)}if(e.key.toLowerCase()==='h'&&!quizAnswered)showHint()});
+ $('#atlasAccount').onclick=()=>$('#accountDialog').showModal();
+ $('#accountDialog [data-close-account]').onclick=()=>$('#accountDialog').close();
+ import('./progress-sync.js').then(sync=>{progressSync=sync;sync.connectProgressSync()}).catch(()=>{
+  $('#accountSyncStatus').textContent='Account sync is unavailable. Guest progress is still saved on this browser.';
+ });
  window.addEventListener('hashchange',openLinkedMapRace);openLinkedMapRace();
 }catch(err){console.error(err);$('#mapLoading').textContent='The atlas couldn’t load. Please refresh to try again.';$('#sidePanel').innerHTML='<div class="panel-content"><h2>A small detour.</h2><p>The country data could not be loaded. Refresh the page to try again.</p><button class="primary" onclick="location.reload()">Try again ↻</button></div>'}}
 init();
