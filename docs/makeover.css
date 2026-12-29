@@ -1,0 +1,142 @@
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+
+.intro {
+ padding: clamp(1.15rem, 3vw, 2.45rem);
+ border: 1px solid var(--line);
+ border-radius: 18px;
+ background: linear-gradient(118deg,var(--panel),var(--soft));
+}
+.intro h1 { line-height: 1.05; }
+.intro p, .section-top p { font-size: .97rem; line-height: 1.5; }
+.wordmark { font-size: .95rem; }
+.wordmark img { width: 30px; height: 30px; border-radius: 8px; vertical-align: middle; margin-right: .45rem; }
+.mobile-nav { display: none; }
+.tabs { gap: clamp(.85rem, 2vw, 1.65rem); }
+.tabs button { min-height: 42px; font-size: .88rem; }
+.section-top h2 { line-height: 1.18; }
+.select-label select { display: block; margin-top: .25rem; }
+.select-label select, .practice-setup select { font-size: .94rem; min-height: 44px; }
+.practice-setup .setup-label { font-size: .85rem; letter-spacing: 0; margin-top: .9rem; }
+.practice-setup .setup-label:first-child { margin-top: 0; }
+.practice-setup p { font-size: .88rem; margin-block: .75rem; }
+.practice-setup .secondary { width: 100%; margin-top: .55rem; }
+.quiz-enter label { display: block; font-size: .9rem; margin: 0 0 .4rem; }
+.quiz-enter .recall-input { min-width: 0; width: 100%; font-size: 1rem; }
+.quiz-enter .recall-input-row > button { flex: none; }
+.quiz-heading { line-height: 1.25; }
+#mapAnswerList { max-height: 14rem; overflow-y: auto; }
+#mapAnswerSearch { width: 100%; min-width: 0; margin-block: .55rem; font-size: 1rem; }
+#workspace { scroll-margin-block: .8rem; }
+.map-top { flex-wrap: wrap; gap: .4rem; }
+.map-top-actions { margin-inline-start: auto; flex-wrap: wrap; }
+.map-top-actions .map-pill { font-size: .76rem; min-height: 36px; letter-spacing: 0; }
+.map-text-size { border-radius: 6px; min-width: 0; }
+#mapFullscreenDialog, .map-panel:fullscreen {
+ padding: 0; margin: 0; border: 0; border-radius: 0;
+ width: 100vw; max-width: none; height: 100dvh; max-height: none;
+ background: var(--map-water);
+}
+#mapFullscreenDialog[open] { display: block; }
+#mapFullscreenDialog .map-panel, .map-panel:fullscreen {
+ display: flex; flex-direction: column; height: 100%; border-radius: 0;
+}
+#mapFullscreenDialog .map-canvas, .map-panel:fullscreen .map-canvas { flex: 1 1 auto; min-height: 0; height: auto; }
+#mapFullscreenDialog .map-top, .map-panel:fullscreen .map-top { padding-top: max(.5rem,env(safe-area-inset-top)); }
+#mapFullscreenDialog .map-caption, .map-panel:fullscreen .map-caption { padding-bottom: max(.5rem,env(safe-area-inset-bottom)); }
+.flash-card {
+ touch-action: pan-y;
+ user-select: none;
+ transform: translateX(var(--card-drag,0));
+ transition: transform 160ms ease, background-color 160ms ease;
+}
+.flash-card.dragging { transition: none; }
+.flash-gesture-cue { display: none; }
+.flash-card .flash-flip-cue { margin-top: .55rem; }
+@media (pointer: coarse) {
+ .flash-gesture-cue { display: block; margin-top: .8rem; font-size: .76rem; color: var(--green); }
+ .flash-card .flash-flip-cue { display: none; }
+}
+@media (max-width: 720px) {
+ .rail, nav.tabs { display: none; }
+ .shell { margin-left: 0; }
+ header { padding-inline: max(.8rem,env(safe-area-inset-left)) max(.8rem,env(safe-area-inset-right)); min-height: 54px; }
+ header .wordmark span { display: none; }
+ .header-right { gap: .35rem; }
+ .header-right button { min-height: 40px; }
+ main { padding: .85rem max(.85rem,env(safe-area-inset-right)) calc(5.1rem + env(safe-area-inset-bottom)) max(.85rem,env(safe-area-inset-left)); }
+ .intro { margin-bottom: 1rem; padding: 1rem; }
+ .intro h1 { font-size: clamp(1.9rem, 8vw, 3rem); }
+ .intro .world-progress, .intro .eyebrow { display: none; }
+ .intro p { margin-bottom: 0; }
+ .global-search { margin-bottom: .8rem; }
+ .global-search input, .search, .recall-input, #atlasSearch { font-size: 16px; }
+ .audio-settings { margin-bottom: .85rem; }
+ .audio-settings summary span:last-child, .continent-picker { display: none; }
+ .detail-toolbar { margin-bottom: .65rem; }
+ .section-top { gap: .7rem; }
+ .section-top .select-label { align-self: stretch; }
+ .section-top .select-label select { width: 100%; max-width: 100%; }
+ .atlas-layout { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+ .atlas-layout > * { min-width: 0; }
+ .quiz-answers-first #sidePanel { grid-row: 1; }
+ .map-canvas { height: clamp(225px, 63vw, 370px); }
+ .map-controls button, .map-race-open #resetMap { min-height: 40px; min-width: 40px; }
+ .map-legend { flex-wrap: wrap; font-size: .72rem; }
+ .map-top-actions { margin-left: 0; }
+ .map-top-actions .map-pill { min-height: 38px; }
+ .map-caption { font-size: .68rem; }
+ .side-panel .panel-content { padding: 1rem; }
+ #workspace button:is(.primary,.secondary,.answer), .flash-main button, .flash-star { min-height: 44px; }
+ .quiz-preferences[hidden] { display: none; }
+ .quiz-kicker, .quiz-instruction, .quiz-tools button { font-size: .9rem; }
+ #answerArea .answer { padding: .7rem; font-size: 1rem; }
+ .flash-card { min-height: clamp(220px, 56vw, 300px); padding: 1rem .8rem; }
+ .flash-main .flash-navigation button { font-size: .9rem; }
+ .flash-main .flash-rate button { font-size: .93rem; }
+ .flash-deck-select, .flash-main .recall-input { font-size: 16px; }
+ .mobile-nav {
+  position: fixed; z-index: 25; bottom: 0; left: 0; right: 0;
+  display: grid; grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: .25rem; padding: .35rem .5rem max(.35rem,env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line); background: var(--panel);
+  box-shadow: 0 -5px 22px #0b271219;
+ }
+ .mobile-nav > button, .mobile-nav summary {
+  min-height: 48px; padding: .25rem; display: flex; flex-direction: column; justify-content: center;
+  align-items: center; font-size: .72rem; gap: .15rem; background: transparent; color: var(--ink);
+  border: 0; border-radius: .6rem; font-weight: 650; cursor: pointer; list-style: none;
+ }
+ .mobile-nav summary::-webkit-details-marker { display: none; }
+ .mobile-nav > button span, .mobile-nav summary span { font-size: 1.2rem; line-height: 1; }
+ .mobile-nav > button.active, .mobile-nav details[open] summary, .mobile-nav details:has(button.active) summary {
+  background: var(--soft); color: var(--green);
+ }
+ .mobile-more-menu {
+  position: absolute; right: .65rem; bottom: calc(100% + .45rem);
+  display: grid; min-width: 12rem; background: var(--panel);
+  border: 1px solid var(--line); border-radius: .8rem; padding: .4rem;
+  box-shadow: 0 5px 24px #0b27122b;
+ }
+ .mobile-more-menu button { min-height: 42px; text-align: left; border: 0; color: var(--ink); background: transparent; padding: .45rem .65rem; font-size: .9rem; }
+ .mobile-more-menu button.active { background: var(--soft); }
+}
+@media (prefers-reduced-motion: reduce) { .flash-card { transition: none; } }
+.review-options { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; }
+.review-options label { display: grid; font-size: .86rem; gap: .25rem; }
+.review-options select { margin: 0; min-height: 42px; font-size: .92rem; }
+.review-options > button { min-height: 42px; width: auto; }
+@media (max-width: 720px) {
+ .map-canvas { touch-action: pan-y; }
+ #mapFullscreenDialog .map-canvas, .map-panel:fullscreen .map-canvas { touch-action: none; }
+}
+.map-top { height: auto; min-height: 44px; padding-block: .35rem; }
+@media (max-width: 720px) {
+ .section-top { align-items: stretch; flex-direction: column; }
+ .section-top .select-label { display: block; }
+ .map-caption { display: none; }
+ .map-race-open #sidePanel { grid-row: 1; }
+ .map-race-open .race-panel p { margin-block: .55rem; }
+ .map-race-open .race-panel .race-clock { font-size: 1.9rem; }
+ .mobile-nav > button:not(.active):hover, .mobile-nav details:not([open]):not(:has(button.active)) summary:hover { background: transparent; }
+}

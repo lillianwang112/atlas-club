@@ -77,6 +77,13 @@ export function importBrowserProgress(account, guest) {
  for (const field of ['reviews', 'adminMistakes']) {
   if (guest[field]) data[field] = {...guest[field], ...account[field]};
  }
+ if (guest.study) {
+  data.study = {...guest.study,...account.study};
+  for (const [key,entry] of Object.entries(guest.study)) {
+   const existing = account.study?.[key];
+   if (!existing || entry.stage > existing.stage) data.study[key] = entry;
+  }
+ }
  for (const field of boardMaps) {
   if (!guest[field]) continue;
   data[field] = field === 'naming'
@@ -105,7 +112,7 @@ export function importBrowserProgress(account, guest) {
 
 export function hasLearningProgress(data) {
  return Boolean(data.xp || data.answered || data.visited.length || data.days.length
-  || Object.keys(data.flashcards?.cards || {}).length
+  || Object.keys(data.flashcards?.cards || {}).length || Object.keys(data.study || {}).length
   || Object.values(data.naming?.boards || {}).some(board => board.found.length)
   || Object.values(data.recallBoards || {}).some(board => board.found.length)
   || Object.values(data.adminRecall || {}).some(board => board.found.length));

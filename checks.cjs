@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const base=__dirname+'/docs/';const data=JSON.parse(fs.readFileSync(base+'countries.json'));const src=fs.readFileSync(base+'app.js','utf8').replace(/init\(\);\s*$/,'');const ctx=vm.createContext({console,localStorage:{getItem:()=>null},d3:{zoomIdentity:{}},document:{querySelector:()=>({}),querySelectorAll:()=>[]},Intl,Date});vm.runInContext(fs.readFileSync(base+'geography.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'recall.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'admin.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'extensions.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'flashcards.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'outlines.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'regions.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'appearance.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'pronunciation.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'naming.js','utf8'),ctx);vm.runInContext(src,ctx);vm.runInContext(`countries=${JSON.stringify(data)};byCode=Object.fromEntries(countries.map(c=>[c.code,c]));byID=Object.fromEntries(countries.map(c=>[String(+c.id),c]));`,ctx);
+const base=__dirname+'/docs/';const data=JSON.parse(fs.readFileSync(base+'countries.json'));const src=fs.readFileSync(base+'app.js','utf8').replace(/init\(\);\s*$/,'');const ctx=vm.createContext({console,localStorage:{getItem:()=>null},d3:{zoomIdentity:{}},document:{querySelector:()=>({}),querySelectorAll:()=>[]},Intl,Date});vm.runInContext(fs.readFileSync(base+'geography.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'recall.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'admin.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'extensions.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'flashcards.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'outlines.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'regions.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'appearance.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'pronunciation.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'naming.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'study.js','utf8'),ctx);vm.runInContext(fs.readFileSync(base+'map-controls.js','utf8'),ctx);vm.runInContext(src,ctx);vm.runInContext(`countries=${JSON.stringify(data)};byCode=Object.fromEntries(countries.map(c=>[c.code,c]));byID=Object.fromEntries(countries.map(c=>[String(+c.id),c]));`,ctx);
 assert.equal(data.length,195);assert.equal(new Set(data.map(c=>c.code)).size,195);assert.equal(data.filter(c=>c.group==='Middle East').length,17);
 for(const c of data){assert(c.capital.length&&c.languages.length,c.name);assert(fs.existsSync(base+`flags/${c.iso.toLowerCase()}.svg`),c.name+' flag');for(const b of c.borders)assert(data.some(c=>c.code===b),c.name+' neighbor '+b)}
 let n=0;for(let pass=0;pass<5;pass++)for(const c of data)for(const t of ['map','flag','capital','border','language','region','trivia']){const q=vm.runInContext(`makeQuestion(byCode['${c.code}'],'${t}')`,ctx);assert(q.prompt&&q.explanation,c.name+' '+t);if(t!=='map'){assert(q.choices.includes(q.correct));assert.equal(new Set(q.choices).size,q.choices.length);assert.equal(q.choices.length,4,`${c.name} ${t}: ${q.choices}`)}if(t==='border'&&c.borders.length){const legal=c.borders.map(k=>data.find(d=>d.code===k).name);assert.equal(q.choices.filter(x=>legal.includes(x)).length,1)}n++}
@@ -134,3 +134,36 @@ nameEval('audioPrefs.autoplay=true;autoplayCountry(guideCountry)');assert.equal(
 for(const view of ['play','flashcards','recall','naming']){nameEval(`page='${view}';autoplayCountry(guideCountry)`);assert.equal(autoplayHits,1)}
 nameEval("page='learn';recallState={};autoplayCountry(guideCountry)");assert.equal(autoplayHits,1);
 console.log('PASS: exploration-only autoplay guard; country reading includes capital, language and currency facts.');
+
+const studyValidation=vm.runInContext(`(()=>{
+ const roster=quizItems(countries,'mixed');
+ const world=quizItems(countries,'flag');
+ const asia=quizItems(countries.filter(c=>countryInScope(c,'Asia')),'capital');
+ const allAdmin=adminStudyItems(adminPacks.find(p=>p.code==='USA').units,'map',false);
+ const q=makeQuestion(byCode.BHR,'map');
+ const neighbor=makeQuestion(byCode.CAN,'border');
+ const size=makeQuestion(byCode.USA,'population');
+ const compare=makeQuestion(byCode.USA,'compare',null,null,true);
+ const repeated=makeQuestion(byCode.USA,'compare',null,null,true);
+ const day=1000000000, key='map:BHR',question={...q,studyKey:key};
+ const round={spaced:true,questions:[question],index:0,retried:new Set()};
+ progress.study={};
+ recordStudyResult(round,question,false,day);
+ const missed=[round.questions.length,progress.study[key].stage,progress.study[key].due];
+ recordStudyResult(round,question,true,day);
+ const correct=[round.questions.length,progress.study[key].stage,progress.study[key].due];
+ const availability=[sortedStudyItems([question],day).length,sortedStudyItems([question],day+600000).length];
+ delete progress.study;
+ return {
+  mixed: new Set(roster.map(r=>r.country.code)).size,
+  all:world.length, asiaExcludesComplex:asia.every(r=>!CAPITAL_EXCLUDE.has(r.country.code)), admin:allAdmin.length,
+  typed:[typedQuizAnswer(q,'Bahrain'),!typedQuizAnswer(q,'Qatar'),typedQuizAnswer(neighbor,'USA'),typedQuizAnswer(size,size.correct)],
+  stable:compare.correct===repeated.correct&&compare.explanation===repeated.explanation,
+  missed,correct,availability
+ };
+})()`,ctx);
+assert.deepEqual(JSON.parse(JSON.stringify(studyValidation)),{
+ mixed:195,all:195,asiaExcludesComplex:true,admin:51,typed:[true,true,true,true],
+ stable:true,missed:[2,0,1000000000],correct:[2,1,1000600000],availability:[0,1]
+});
+console.log('PASS: unique All-round country coverage, regional division coverage, typed answers, stable comparisons and spaced retries.');

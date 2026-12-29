@@ -2,11 +2,13 @@
 let countryStatistics={};
 const compactNumber=v=>new Intl.NumberFormat('en-US',{notation:'compact',compactDisplay:'long',maximumSignificantDigits:2}).format(v);
 function statFor(c,type){return countryStatistics[c.code]?.[type==='population'?'population':'landArea']}
-function makeStatisticsQuestion(c,type,reviewKey=null,variant=null){
- const metric=type==='compare'?(variant|| (Math.random()<.5?'population':'landarea')):type;const record=statFor(c,metric);if(!record)return makeQuestion(c,'flag');
+function makeStatisticsQuestion(c,type,reviewKey=null,variant=null,stable=false){
+ const metric=type==='compare'?(variant||(stable?([...(c.code)].reduce((sum,letter)=>sum+letter.charCodeAt(0),0)%2===0?'population':'landarea'):(Math.random()<.5?'population':'landarea'))):type;const record=statFor(c,metric);if(!record)return makeQuestion(c,'flag');
  const q={c,type,key:reviewKey||`${c.code}:${type}`,choices:[],correct:'',hint:'',prompt:'',explanation:''};
  if(type==='compare'){
-  const others=shuffle(countries.filter(x=>x.code!==c.code&&statFor(x,metric)&&statFor(x,metric).year===record.year));let candidates=[c];
+  const eligible=countries.filter(x=>x.code!==c.code&&statFor(x,metric)&&statFor(x,metric).year===record.year);
+  const offset=countries.indexOf(c)%eligible.length;
+  const others=stable?eligible.slice(offset).concat(eligible.slice(0,offset)):shuffle(eligible);let candidates=[c];
   for(const x of others){const v=statFor(x,metric).value;if(candidates.every(y=>Math.max(v,statFor(y,metric).value)/Math.min(v,statFor(y,metric).value)>1.15))candidates.push(x);if(candidates.length===4)break}
   if(candidates.length<4)return makeStatisticsQuestion(c,metric,reviewKey);
   const winner=[...candidates].sort((a,b)=>statFor(b,metric).value-statFor(a,metric).value)[0];q.c=winner;q.correct=winner.name;q.choices=shuffle(candidates.map(x=>x.name));q.prompt=`Which country had the largest ${metric==='population'?'population':'land area'} in ${record.year}?`;q.hint='Think about relative scale. The options differ by at least 15%.';q.explanation=candidates.sort((a,b)=>statFor(b,metric).value-statFor(a,metric).value).map(x=>`${x.name}: about ${compactNumber(statFor(x,metric).value)}${metric==='population'?' people':' km²'}`).join(' · ')+`. Source: World Bank WDI, ${record.year}.`;q.key=reviewKey||`${winner.code}:compare:${metric}`;q.variant=metric;

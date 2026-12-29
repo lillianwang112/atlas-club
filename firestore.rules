@@ -28,7 +28,7 @@ service cloud.firestore {
         && request.resource.data.data.keys().hasOnly([
           'version', 'xp', 'answered', 'correct', 'visited', 'skills', 'reviews', 'days',
           'region', 'recallBoards', 'adminCountry', 'atlasDetail', 'adminSkills',
-          'adminMistakes', 'adminRecall', 'flashcards', 'naming'
+          'adminMistakes', 'adminRecall', 'flashcards', 'naming', 'study'
         ]);
 
       match /imports/{browserId} {

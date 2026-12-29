@@ -23,6 +23,7 @@ function readGuestProgress(){
 }
 let progress=readGuestProgress(),progressSync,progressAccountOpen=false;
 let countries=[],byCode={},byID={},features=[],projection,path,mapLayer,labelLayer,dotLayer,zoom,svg,currentTransform=d3.zoomIdentity;
+let practiceView='quiz',quizFormat='choice',learnFormat='adaptive';
 let page='learn',region=progress.region||'Middle East',selected=null,mode='mixed',roundLength=10,session=null,showLabels=true,mapReady=false,currentQuestion=null,quizAnswered=false,hinted=false,answerCode=null,passportFilter='all';
 const flag=c=>`flags/${c.iso.toLowerCase()}.svg`;
 const today=()=>new Date().toLocaleDateString('en-CA');
@@ -108,6 +109,10 @@ function markDay(){if(!progress.days.includes(today()))progress.days.push(today(
 function streak(){let n=0,d=new Date();if(!progress.days.includes(today()))d.setDate(d.getDate()-1);while(progress.days.includes(d.toLocaleDateString('en-CA'))){n++;d.setDate(d.getDate()-1)}return n}
 function updateStats(){const n=countries.filter(c=>isConfident(c.code)).length;$('#learnedCount').textContent=n;$('#xp').textContent=`${progress.xp.toLocaleString()} XP`;$('#streak').textContent=`✦ ${streak()} day streak`;$('#reviewCount').textContent=reviewEntries().length;$('#railCount').textContent=reviewEntries().length||'';$('#progressCaption').textContent=progress.visited.length?`${progress.visited.length} explored · ${n} confident. Keep going.`:'Every country starts with a little curiosity.'}
 function setPage(p, invite=null){
+ if(p==='study'){
+  setPage('play', {spaced: true});
+  return;
+ }
  if(p==='race'){
   if(recallState?.race&&!invite)return;
   if(activeMapRace()){
@@ -116,6 +121,7 @@ function setPage(p, invite=null){
    recallState.race.startedAt=null;
   }
   if((session&&!session.finished||adminState?.quiz&&!adminState.quiz.finished)&&!confirm('Leave this round and open Map Race?'))return;
+  $('#workspace').classList.remove('quiz-answers-first');
   openMapRace(invite);
   return;
  }
@@ -125,13 +131,14 @@ function setPage(p, invite=null){
  }
  if(p==='naming'){openNaming();return}stopAtlasAudio();$('#namingPage').hidden=true;
  if(p==='flashcards'){openFlashcards();return}$('#flashcardsPage').hidden=true;
- if(adminState&&handleAdminPage(p))return;
+ if(adminState&&handleAdminPage(p, invite?.spaced===true))return;
  if(recallState){saveRecallBoard();recallState=null}selectedFeature=null;
- if(session&&!session.finished&&p!==page){if(!confirm('Leave this round? Answers and review items are already saved.'))return;session=null;currentQuestion=null;quizAnswered=false;showLabels=true}
+ if(session&&!session.finished&&(p!==page||p==='play')){if(!confirm('Leave this round? Answers and review items are already saved.'))return;session=null;currentQuestion=null;quizAnswered=false;showLabels=true}
+ $('#workspace').classList.remove('quiz-answers-first');
  if(p==='recall'){startRecall();return}
  $('#regionSelect').disabled=false;page=p;$$('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===p));$('#workspace').hidden=['review','passport'].includes(p);$('#passportPage').hidden=p!=='passport';$('#reviewPage').hidden=p!=='review';
  if(p==='learn'){session=null;currentQuestion=null;showLabels=true;renderLearn();paintMap();setLabels();focusRegion()}
- if(p==='play'){session=null;currentQuestion=null;selected=null;showLabels=true;renderSetup();paintMap();setLabels();focusRegion()}
+ if(p==='play'){practiceView=invite?.spaced?'learn':'quiz';session=null;currentQuestion=null;selected=null;showLabels=true;renderSetup();paintMap();setLabels();focusRegion()}
  if(p==='review')renderReview();if(p==='passport')renderPassport();
  updateStats();
 }
@@ -148,7 +155,7 @@ function renderCountry(c){
  $('#backPack').onclick=()=>{selected=null;renderPack();paintMap();focusRegion()};$('#quizCountry').onclick=()=>startRound('mixed',[c],10);
  $$('[data-neighbor]').forEach(b=>b.onclick=()=>selectCountry(b.dataset.neighbor,true));bindCountryOutlineCard(c);autoplayCountry(c);
 }
-function selectCountry(code,focus=true){if(!byCode[code])return;stopAtlasAudio();if(adminState)exitAdmin();selectedFeature=null;if(recallState){selectRecallTarget(code);return}if(session&&!session.finished){if(currentQuestion?.type==='map'&&!quizAnswered)answer(code);return}
+function selectCountry(code,focus=true){if(!byCode[code])return;stopAtlasAudio();if(adminState)exitAdmin();selectedFeature=null;if(recallState){selectRecallTarget(code);return}if(session&&!session.finished){if(currentQuestion?.type==='map'&&session.questionFormat==='map'&&!quizAnswered)answer(code);return}
  if(page!=='learn')setPage('learn');selected=code;if(!progress.visited.includes(code)){progress.visited.push(code);markDay();persist();updateStats()};renderCountry(byCode[code]);paintMap();renderTiles();if(focus)focusCountry(code);}
 function renderBelow(){
  $('#belowMap').innerHTML=`<div class="below-heading"><div><h3>How will you see the world today?</h3><p>Small rounds. Big “oh, that’s where it is” moments.</p></div></div><div class="skill-grid">${['map','capital','flag','border','currency','naming'].map(t=>`<button class="skill-card" data-start-mode="${t}"><span class="skill-icon">${MODES[t][0]}</span><span><b>${MODES[t][1]}</b><small>${MODES[t][2]} ↗</small></span></button>`).join('')}</div><div class="recall-callout"><span>✎</span><div><b>How many can you name from memory?</b><p>Fill a blank ${esc(region)} map. Immediate feedback, one country at a time.</p></div><button class="primary" id="freeRecallCTA">Try free recall <span>↗</span></button></div><section id="featureLibrary"></section><div class="country-toolbar"><h3>${esc(region)} <span style="color:#8e9982;font-weight:400">/ ${pool().length} countries</span></h3><input class="search" id="countrySearch" type="search" placeholder="Search countries, capitals, languages…" aria-label="Search countries, capitals, languages"></div><div class="country-grid" id="countryGrid"></div><p class="region-note">${region==='Middle East'?'This pack uses a broad 17-country definition, including Egypt, Türkiye and Cyprus. Regional definitions vary.':'Your deck covers 193 UN member states plus Vatican City and Palestine. Other territories are shown for map context.'} Tiny-country dots are location aids at overview scale; zoom in to see their outlines. <button class="text-btn about-trigger">About this atlas ↗</button></p>`;
@@ -156,28 +163,84 @@ function renderBelow(){
 }
 function renderTiles(){const grid=$('#countryGrid');if(!grid)return;const query=($('#countrySearch')?.value||'').toLowerCase();const p=pool().filter(c=>[c.name,c.iso,...c.capital,...c.languages,...c.aliases].join(' ').toLowerCase().includes(query));grid.innerHTML=p.length?p.map(c=>`<button class="country-tile ${selected===c.code?'active':''}" data-country="${c.code}"><img src="${flag(c)}" alt=""><span>${esc(c.name)}</span>${progress.visited.includes(c.code)?'<small class="seen">✓</small>':''}</button>`).join(''):'<p class="region-note">No matching countries in this region. Try selecting World.</p>';grid.querySelectorAll('[data-country]').forEach(b=>b.onclick=()=>selectCountry(b.dataset.country));}
 function renderSetup(){
- $('#sectionTitle').textContent='A little practice. A bigger world.';$('#sectionSubtitle').textContent='Pick your curiosity. Each round teaches you something new.';$('#mapTitle').textContent='CHOOSE YOUR NEXT ADVENTURE';$('#legendText').textContent=region==='World'?'All countries':region;
- $('#sidePanel').innerHTML=`<div class="panel-content"><span class="tag">LET’S GET YOUR BEARINGS</span><h2>Make it a<br>worldly habit.</h2><p>Ten questions can take you a long way. Choose a skill or mix it up.</p><div class="mode-grid">${Object.entries(MODES).map(([t,m])=>`<button class="mode-button ${mode===t?'active':''}" data-mode="${t}"><span>${m[0]}</span> ${m[1]}</button>`).join('')}</div><label class="setup-label" for="roundLength">ROUND LENGTH</label><select id="roundLength" class="setup-select"><option value="5">5 questions · A quick wander</option><option value="10" selected>10 questions · A little adventure</option><option value="20">20 questions · The scenic route</option></select><div class="inline-note">${pool().length} countries in ${esc(region)}. Missed or hinted questions go into your review deck.</div><button class="primary" id="beginRound">Let’s go <span class="arrow">→</span></button><p class="panel-foot">Keyboard: 1–4 answer · H hint · Enter next</p></div>`;
- $$('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;$$('[data-mode]').forEach(el=>el.classList.toggle('active',el===b));$('#roundLength').disabled=['recall','naming'].includes(mode)});$('#roundLength').value=roundLength;$('#roundLength').disabled=['recall','naming'].includes(mode);$('#beginRound').onclick=()=>{roundLength=+$('#roundLength').value;startRound(mode,pool(),roundLength)};renderBelow();
+ const spaced=practiceView==='learn';
+ $('#sectionTitle').textContent=spaced?'Learn with spaced repetition':'Build a quiz';
+ $('#sectionSubtitle').textContent=spaced?'Study a topic, recall what you know, and revisit it when it’s due.':'Choose a topic, how to answer, and how many questions to try.';
+ $('#mapTitle').textContent='YOUR STUDY MAP';
+ $('#legendText').textContent=region==='World'?'All countries':region;
+ const topics=Object.entries(MODES).filter(([key])=>!spaced||QUIZ_TOPICS.includes(key)||key==='mixed');
+ if(!topics.some(([key])=>key===mode))mode='mixed';
+ $$('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===(spaced?'study':'play')));
+ $('#sidePanel').innerHTML=`<div class="panel-content practice-setup">
+  <label class="setup-label" for="quizTopic">Topic</label>
+  <select id="quizTopic" class="setup-select">${topics.map(([key,m])=>`<option value="${key}">${esc(m[1])}</option>`).join('')}</select>
+  <div id="quizPreferences" class="quiz-preferences">
+   <label class="setup-label" for="roundLength">Round length</label>
+   <select id="roundLength" class="setup-select"><option value="5">5 questions</option><option value="10">10 questions</option><option value="20">20 questions</option><option value="all">All</option></select>
+   <label class="setup-label" for="quizFormat">Answer format</label>
+   <select id="quizFormat" class="setup-select"></select>
+  </div>
+  <p id="quizCoverage"></p>
+  <button class="primary" id="beginRound">${spaced?'Start Learn session':'Start quiz'}</button>
+ </div>`;
+ const input=$('#quizTopic'), length=$('#roundLength'), format=$('#quizFormat'), begin=$('#beginRound');
+ input.value=mode;
+ length.value=roundLength;
+ const refresh=()=>{
+  const board=['recall','naming'].includes(mode);
+  const prepared=board?[]:quizItems(pool(),mode,spaced);
+  const due=spaced?sortedStudyItems(prepared).length:prepared.length;
+  $('#quizPreferences').hidden=board;
+  format.innerHTML=answerFormatOptions(spaced,['map','mixed'].includes(mode));
+  format.value=spaced?learnFormat:quizFormat;
+  if(!format.value)format.selectedIndex=0;
+  length.options[3].textContent=spaced?'All available · '+due:'All · '+due;
+  $('#quizCoverage').textContent=board?'Name countries in any order.':spaced?`${due} due or new · ${prepared.length-due} scheduled for later`:`${due} ${due===1?'item':'items'} in this selection`;
+  begin.disabled=!board&&!due;
+ };
+ input.onchange=()=>{mode=input.value;refresh()};
+ length.onchange=()=>{roundLength=length.value};
+ format.onchange=()=>{if(spaced)learnFormat=format.value;else quizFormat=format.value};
+ begin.onclick=()=>startRound(mode,pool(),length.value,false,{spaced,format:format.value});
+ refresh();renderBelow();
 }
-function startRound(type,eligible,n=10,reviewOnly=false){
+function startRound(type,eligible,n=10,reviewOnly=false,options={}){
  if(adminState)exitAdmin();
  stopAtlasAudio();if(type==='naming'){openNaming();return}
  if(type==='recall'){startRecall();return}recallState=null;selectedFeature=null;
- if(['population','landarea'].includes(type)&&!reviewOnly)eligible=eligible.filter(c=>statFor(c,type));if(!eligible.length){toast('No source data available for this selection.');return}
- if(reviewOnly){region='World'}else if(eligible.length===1&&eligible[0].group){region=eligible[0].group}$('#regionSelect').value=region;page='play';$$('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page==='play'));$('#workspace').hidden=false;$('#reviewPage').hidden=true;$('#passportPage').hidden=true;selected=null;showLabels=false;setLabels();
- let qs=[];
- if(reviewOnly){qs=shuffle(eligible).slice(0,n).map(r=>makeQuestion(byCode[r.code],r.type,r.key,r.variant))}
- else{let order=shuffle(eligible).sort((a,b)=>{const score=c=>CORE.reduce((s,t)=>s+skill(c.code,t),0)+(progress.visited.includes(c.code)?.5:0);return score(a)-score(b)});for(let i=0;i<n;i++){if(i&&i%order.length===0)order=shuffle(eligible);const c=order[i%order.length];let t=type==='mixed'?CORE.concat(['currency','trivia','population','landarea','compare'])[i%11]:type;if(t==='capital'&&CAPITAL_EXCLUDE.has(c.code))t='flag';qs.push(makeQuestion(c,t))}}
- session={questions:qs,index:0,correct:0,xp:0,misses:[],finished:false,type,reviewOnly};
- $('#sectionTitle').textContent=reviewOnly?'Make those connections stick.':`${MODES[type]?.[1]||'Your review'} · ${eligible.length===1&&!reviewOnly?eligible[0].name:region}`;$('#sectionSubtitle').textContent='Every answer is a new connection. Take your time.';
- $('#belowMap').innerHTML='<p class="region-note">Use the map to build your mental picture. After each answer, the correct country lights up. Your progress saves automatically.</p>';
- $('#regionSelect').disabled=true;focusRegion();renderQuestion();if(innerWidth<721)$('#workspace').scrollIntoView({behavior:'smooth',block:'start'});
+ const spaced=Boolean(options.spaced);
+ let questions;
+ if(reviewOnly){
+  questions=shuffle(eligible).slice(0,n==='all'?eligible.length:Number(n)).map(r=>makeQuestion(byCode[r.code],r.type,r.key,r.variant));
+ }else{
+  const order=shuffle(eligible);
+  const confidence=c=>CORE.reduce((total,t)=>total+skill(c.code,t),0)+(progress.visited.includes(c.code)?.5:0);
+  if(!spaced)order.sort((a,b)=>confidence(a)-confidence(b));
+  const all=quizItems(order,type,spaced);
+  const candidates=spaced?sortedStudyItems(all):all;
+  const count=n==='all'?candidates.length:Math.min(Number(n),spaced?candidates.length:Infinity);
+  questions=candidates.length?Array.from({length:count},(_,i)=>{
+   const item=candidates[i%candidates.length];
+   const variant=spaced&&item.type==='trivia'?(TRIVIA[item.country.code]?'landmark':'currency'):null;
+   const q=makeQuestion(item.country,item.type,null,variant,spaced);
+   return {...q,studyKey:item.studyKey};
+  }):[];
+ }
+ if(!questions.length){toast(spaced?'You’re caught up for this topic.':'There are no eligible questions for this selection.');return}
+ if(reviewOnly){region='World'}else if(eligible.length===1&&eligible[0].group){region=eligible[0].group}
+ $('#regionSelect').value=region;page='play';
+ $$('[data-page]').forEach(el=>el.classList.toggle('active',el.dataset.page===(spaced?'study':'play')));
+ $('#workspace').hidden=false;$('#reviewPage').hidden=true;$('#passportPage').hidden=true;selected=null;showLabels=false;
+ session={questions,index:0,correct:0,xp:0,misses:[],finished:false,type,reviewOnly,spaced,format:options.format||'map',retried:new Set()};
+ $('#sectionTitle').textContent=reviewOnly?'Review deck':`${spaced?'Learn':'Quiz'} · ${MODES[type][1]}`;
+ $('#sectionSubtitle').textContent=spaced?'Missed answers return in this session and stay due for review.':'Progress saves as you answer.';
+ $('#belowMap').replaceChildren();$('#regionSelect').disabled=true;
+ focusRegion();renderQuestion();if(innerWidth<721)$('#workspace').scrollIntoView({behavior:'smooth',block:'start'});
 }
-function makeQuestion(c,type,reviewKey=null,variant=null){
+function makeQuestion(c,type,reviewKey=null,variant=null,stable=false){
  const q={c,type,key:reviewKey||`${c.code}:${type}`,hint:'',choices:[],correct:'',prompt:'',explanation:''};
  if(type==='currency')return makeCurrencyQuestion(c,reviewKey,variant);
- if(['population','landarea','compare'].includes(type))return makeStatisticsQuestion(c,type,reviewKey,variant);
+ if(['population','landarea','compare'].includes(type))return makeStatisticsQuestion(c,type,reviewKey,variant,stable);
  const alternatives=countries.filter(x=>x.code!==c.code);let wrong=[];
  if(type==='map'){q.prompt=`Where is ${c.name}?`;q.correct=c.code;q.hint=`Look in ${c.group}, ${c.region}. Its listed capital is ${c.capital.join(' / ')}.`;q.explanation=`${c.name} is in ${c.subregion}. ${c.borders.length?'Its listed land neighbors are '+names(c.borders)+'.':'It has no listed land borders in this deck.'}`}
  if(type==='flag'){q.prompt='Whose flag is this?';q.correct=c.name;wrong=shuffle(alternatives.filter(x=>x.region===c.region)).slice(0,3).map(x=>x.name);q.hint=`This country is in ${c.group}.`;q.explanation=`The flag belongs to ${c.name}. Its listed capital is ${c.capital.join(' / ')}.`}
@@ -202,17 +265,41 @@ function makeQuestion(c,type,reviewKey=null,variant=null){
 }
 function renderQuestion(){
  stopAtlasAudio();if(!session)return;if(session.index>=session.questions.length){finishRound();return}
- currentQuestion=session.questions[session.index];quizAnswered=false;hinted=false;answerCode=null;showLabels=false;setLabels();const q=currentQuestion;
- $('#mapTitle').textContent=q.type==='map'?'YOUR TURN · FIND THE COUNTRY':'CONNECT THE DOTS';$('#legendText').textContent=region==='World'?'Countries in your deck':region;
- $('#sidePanel').innerHTML=`<div class="panel-content"><div class="quiz-kicker"><span>QUESTION ${session.index+1} / ${session.questions.length}</span><span>✦ ${session.xp} XP</span></div><div class="quiz-track"><span style="width:${session.index/session.questions.length*100}%"></span></div><span class="tag">${MODES[q.type][0]} ${MODES[q.type][1].toUpperCase()}</span><h2 class="quiz-heading">${esc(q.prompt)} ${audioButton(q.prompt,'question')}</h2>${q.type==='flag'?`<img class="quiz-flag" src="${flag(q.c)}" alt="Flag to identify">`:''}<p class="quiz-instruction">${q.type==='map'?'Click its shape or location dot on the map. Zoom in for tiny countries.':'Choose an answer. The map will show you the connection.'}</p><div id="answerArea">${q.type==='map'?'<button class="secondary" id="mapListBtn">Use the accessible country list ↓</button><div id="mapListArea" hidden><input type="search" class="search" id="mapAnswerSearch" placeholder="Filter country names…" aria-label="Filter map answer countries" style="width:100%;min-width:0;margin:12px 0 8px"><div id="mapAnswerList" style="max-height:180px;overflow:auto"></div></div>':`<div class="answers">${q.choices.map((a,i)=>`<button class="answer" data-answer="${i}"><kbd>${i+1}</kbd><span>${esc(a)}</span></button>`).join('')}</div>`}</div><div class="quiz-tools"><button class="secondary" id="hintBtn">A little hint <span style="opacity:.4">H</span></button><button class="secondary" id="skipBtn">Teach me this one</button></div><div id="hintArea"></div><div id="feedback" aria-live="polite"></div><button class="back-link" id="endRound" style="margin-top:22px;margin-bottom:0">End round & save progress</button></div>`;
- $$('[data-answer]').forEach(b=>b.onclick=()=>answer(q.choices[+b.dataset.answer]));$('#hintBtn').onclick=showHint;$('#skipBtn').onclick=()=>answer(null);$('#endRound').onclick=finishRound;
- if(q.type==='map'){$('#mapListBtn').onclick=()=>{const a=$('#mapListArea');a.hidden=!a.hidden;if(!a.hidden){renderMapAnswers();$('#mapAnswerSearch').focus()}};$('#mapAnswerSearch').oninput=renderMapAnswers}
- paintMap();if(q.type==='map'){if(session.questions.length&&new Set(session.questions.map(x=>x.c.code)).size===1)focusRegion();}else if(q.type==='border'){focusCountry(q.c.code,3)}else focusRegion();
+ currentQuestion=session.questions[session.index];quizAnswered=false;hinted=false;answerCode=null;showLabels=false;
+ const q=currentQuestion,format=chosenAnswerFormat(session,q);
+ session.questionFormat=format;
+ const prompt=quizPrompt(q,format);
+ const options=format==='choice'?quizOptions(q):[];
+ session.answerOptions=options;
+ const instruction=format==='map'?'Tap the country on the map.':format==='typed'&&['population','landarea'].includes(q.type)?'Enter an estimate within 10%. You can use “million” or “m”.':'';
+ $('#workspace').classList.toggle('quiz-answers-first',q.type!=='map');
+ $('#mapTitle').textContent=q.type==='map'?'FIND THE COUNTRY':'STUDY MAP';
+ $('#legendText').textContent=region==='World'?'Countries in your deck':region;
+ const input=format==='typed'?typedAnswerForm('quizTyped'):format==='choice'
+  ?`<div class="answers">${options.map(({label},i)=>`<button class="answer" data-answer="${i}"><kbd>${i+1}</kbd><span>${esc(label)}</span></button>`).join('')}</div>`
+  :'<button class="secondary" id="mapListBtn">Use the country list</button><div id="mapListArea" hidden><input type="search" class="search" id="mapAnswerSearch" placeholder="Filter country names…" aria-label="Filter countries"><div id="mapAnswerList"></div></div>';
+ $('#sidePanel').innerHTML=`<div class="panel-content"><div class="quiz-kicker"><span>Question ${session.index+1} of ${session.questions.length}</span><span>${session.xp} XP</span></div>
+ <div class="quiz-track"><span style="width:${session.index/session.questions.length*100}%"></span></div><h2 class="quiz-heading">${esc(prompt)} ${audioButton(prompt,'question')}</h2>
+ ${q.type==='flag'?`<img class="quiz-flag" src="${flag(q.c)}" alt="Flag to identify">`:''}
+ ${q.type==='compare'&&format==='typed'?`<p class="quiz-instruction">Compare ${esc(q.choices.join(' · '))}</p>`:''}
+ ${instruction?`<p class="quiz-instruction">${esc(instruction)}</p>`:''}
+ <div id="answerArea">${input}</div><div class="quiz-tools"><button class="secondary" id="hintBtn">Hint</button><button class="secondary" id="skipBtn">Show answer</button></div>
+ <div id="hintArea"></div><div id="feedback" aria-live="polite"></div><button class="back-link" id="endRound">End round</button></div>`;
+ $$('[data-answer]').forEach(b=>b.onclick=()=>answer(options[+b.dataset.answer].value));
+ if(format==='typed')$('#quizTypedForm').onsubmit=e=>{e.preventDefault();const value=$('#quizTyped').value.trim();if(value)answer(value,typedQuizAnswer(q,value))};
+ if(format==='map'){
+  $('#mapListBtn').onclick=()=>{const a=$('#mapListArea');a.hidden=!a.hidden;if(!a.hidden){renderMapAnswers();$('#mapAnswerSearch').focus()}};
+  $('#mapAnswerSearch').oninput=renderMapAnswers;
+ }
+ $('#hintBtn').onclick=showHint;$('#skipBtn').onclick=()=>answer(null);$('#endRound').onclick=finishRound;
+ setLabels();paintMap();
+ if(q.type==='map'&&format!=='map')focusCountry(q.c.code,5,null,false);
+ else focusRegion();
 }
 function renderMapAnswers(){const s=($('#mapAnswerSearch')?.value||'').toLowerCase();$('#mapAnswerList').innerHTML=countries.filter(c=>c.name.toLowerCase().includes(s)).map(c=>`<button class="answer" style="width:100%;padding:8px;margin-bottom:4px" data-map-answer="${c.code}">${esc(c.name)}</button>`).join('');$$('[data-map-answer]').forEach(b=>b.onclick=()=>answer(b.dataset.mapAnswer))}
-function showHint(){if(quizAnswered||hinted)return;hinted=true;$('#hintArea').innerHTML=`<div class="hint-box">✦ ${esc(currentQuestion.hint)}</div>`;$('#hintBtn').disabled=true;if(currentQuestion.type==='map')focusCountry(currentQuestion.c.code,2.4);}
-function answer(value){
- if(!currentQuestion||quizAnswered)return;stopAtlasAudio();quizAnswered=true;const q=currentQuestion;const correct=value===q.correct;answerCode=q.type==='map'?value:null;
+function showHint(){if(quizAnswered||hinted)return;hinted=true;$('#hintArea').innerHTML=`<div class="hint-box">✦ ${esc(currentQuestion.hint)}</div>`;$('#hintBtn').disabled=true;if(currentQuestion.type==='map'&&session.questionFormat==='map')focusCountry(currentQuestion.c.code,2.4,null,false);}
+function answer(value,typedCorrect){
+ if(!currentQuestion||quizAnswered)return;stopAtlasAudio();quizAnswered=true;const q=currentQuestion;const correct=typedCorrect??value===q.correct;answerCode=q.type==='map'&&session.questionFormat!=='typed'?value:null;
  const pts=correct?(hinted?5:10):0;session.correct+=correct?1:0;session.xp+=pts;progress.xp+=pts;progress.answered++;progress.correct+=correct?1:0;markDay();
  if(!progress.visited.includes(q.c.code))progress.visited.push(q.c.code);
  if(!progress.skills[q.c.code])progress.skills[q.c.code]={};
@@ -220,21 +307,22 @@ function answer(value){
  const existing=progress.reviews[q.key];
  if(!correct||hinted){progress.reviews[q.key]={key:q.key,code:q.c.code,type:q.type,variant:q.variant||null,stage:0,due:Date.now()};session.misses.push(q)}
  else if(existing){const stage=existing.stage+1;if(stage>=4){delete progress.reviews[q.key]}else{progress.reviews[q.key]={...existing,stage,due:Date.now()+[1,3,7][stage-1]*86400000}}}
- persist();updateStats();
- $$('[data-answer]').forEach(b=>{const a=q.choices[+b.dataset.answer];b.disabled=true;b.classList.toggle('correct',a===q.correct);b.classList.toggle('wrong',!correct&&a===value)});
- if(q.type==='map')$('#answerArea').innerHTML=`<p class="quiz-instruction">${value?'You chose '+esc(byCode[value]?.name||value)+'.':'Let’s learn this one together.'}</p>`;
+ recordStudyResult(session,q,correct&&!hinted);persist();updateStats();
+ $$('[data-answer]').forEach(b=>{const a=session.answerOptions[+b.dataset.answer].value;b.disabled=true;b.classList.toggle('correct',a===q.correct);b.classList.toggle('wrong',!correct&&a===value)});
+ if(session.questionFormat==='typed')$('#quizTyped').disabled=true;
+ if(session.questionFormat==='map')$('#answerArea').innerHTML=`<p class="quiz-instruction">${value?'You chose '+esc(byCode[value]?.name||value)+'.':'Let’s learn this one together.'}</p>`;
  $('#hintBtn').disabled=true;$('#skipBtn').disabled=true;
  $('#feedback').innerHTML=`<div class="feedback ${correct?'':'bad'}"><b>${correct?(hinted?'Got it—with a little help.':'A new connection. Nice!'):(value===null?'Now you know.':'Close the loop. Here’s the answer.')}${pts?` +${pts} XP`:''}</b>${!correct?`<strong style="font-size:13px">${esc(q.type==='map'?q.c.name:q.correct)}</strong>`:''}<p>${esc(q.explanation)} ${audioButton(q.type==='map'?q.c.name:q.correct,'answer')}</p>${q.c.note?`<p>${esc(q.c.note)}</p>`:''}<button class="primary" id="nextQuestion">${session.index+1===session.questions.length?'See your discoveries':'Next question'} <span>→</span></button></div>`;
- $('#nextQuestion').onclick=()=>{session.index++;renderQuestion()};paintMap();focusCountry(q.c.code,Math.min(q.type==='map'?4:3,6));
+ $('#nextQuestion').onclick=()=>{session.index++;renderQuestion()};paintMap();focusCountry(q.c.code,q.type==='map'?4:3,null,false);
 }
 function finishRound(){
  if(!session)return;session.finished=true;currentQuestion=null;showLabels=true;setLabels();$('#regionSelect').disabled=false;const answered=Math.min(session.index+(quizAnswered?1:0),session.questions.length);$('#mapTitle').textContent='A LITTLE MORE OF THE WORLD, UNLOCKED';
  $('#sidePanel').innerHTML=`<div class="panel-content"><span class="tag">ROUND COMPLETE · KEEP THE CURIOSITY</span><h2>Look how far<br>you’ve traveled.</h2><div class="result-score">${session.correct}<small> / ${answered}</small></div><div class="result-label">correct answers · ${session.xp} XP earned</div><p>${answered===0?'A new adventure is waiting whenever you’re ready.':session.correct/answered>=.8?'Your mental map just got a little sharper. Ready for another corner of the world?':'The questions you miss are the ones worth revisiting. They’re waiting in your review deck.'}</p>${session.misses.length?`<div class="session-misses">${session.misses.map(q=>`<button data-result-country="${q.c.code}"><span>${esc(q.c.name)}</span><span>${esc(MODES[q.type][1])} ↗</span></button>`).join('')}</div>`:''}<button class="primary" id="playAgain">Another little adventure <span>↗</span></button><button class="secondary" id="reviewNow" style="width:100%;margin-top:10px">Open your review deck · ${reviewEntries().length}</button><p class="panel-foot">Progress saved.</p></div>`;
- $('#playAgain').onclick=()=>{session=null;setPage('play')};$('#reviewNow').onclick=()=>{session=null;setPage('review')};$$('[data-result-country]').forEach(b=>b.onclick=()=>{session=null;selectCountry(b.dataset.resultCountry)});paintMap();focusRegion();
+ $('#playAgain').onclick=()=>{const next=session.spaced?'study':'play';session=null;setPage(next)};$('#reviewNow').onclick=()=>{session=null;setPage('review')};$$('[data-result-country]').forEach(b=>b.onclick=()=>{session=null;selectCountry(b.dataset.resultCountry)});paintMap();focusRegion();
 }
 function renderReview(){const entries=reviewEntries().sort((a,b)=>a.due-b.due),due=entries.filter(r=>r.due<=Date.now());
- $('#reviewPage').innerHTML=`<div class="review-head"><div><h2>A second look makes it stick.</h2><p>${entries.length} connections to revisit · ${due.length} ready now. Review uses countries from every region.</p></div>${entries.length?'<button class="primary" id="startReview">Review '+(due.length?'due cards':'all cards')+' <span>↗</span></button>':''}</div>${!entries.length?'<div class="empty-state"><span class="empty-icon">✧</span><h2>A clean slate. A whole world.</h2><p>Play a round. Anything you miss—or answer with a hint—<br>comes here for a little more practice.</p><button class="primary" id="emptyPlay">Start a round <span>↗</span></button></div>':`<div class="inline-note">A correct unaided review schedules the card for tomorrow, then three days later, then seven days later. A fourth successful review clears it. You can practice early anytime.</div><div class="review-list">${entries.map(r=>{const c=byCode[r.code];return `<div class="review-item"><img src="${flag(c)}" alt=""><div><b>${esc(c.name)} · ${MODES[r.type][1]}</b><small>${r.due<=Date.now()?'Ready to revisit':'Next review '+new Date(r.due).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${r.stage}/4 successful reviews</small></div><button class="secondary" data-single-review="${r.key}">Practice ↗</button></div>`}).join('')}</div>`}`;
- if($('#startReview'))$('#startReview').onclick=()=>startRound('mixed',due.length?due:entries,Math.min(10,(due.length?due:entries).length),true);if($('#emptyPlay'))$('#emptyPlay').onclick=()=>setPage('play');$$('[data-single-review]').forEach(b=>b.onclick=()=>startRound('mixed',[progress.reviews[b.dataset.singleReview]],1,true));
+ $('#reviewPage').innerHTML=`<div class="review-head"><div><h2>A second look makes it stick.</h2><p>${entries.length} connections to revisit · ${due.length} ready now. Review uses countries from every region.</p></div>${entries.length?`<div class="review-options"><label>Round length<select id="reviewLength" class="setup-select"><option>5</option><option selected>10</option><option>20</option><option value="all">All · ${(due.length?due:entries).length}</option></select></label><label>Answer format<select id="reviewFormat" class="setup-select">${answerFormatOptions(false,true)}</select></label><button class="primary" id="startReview">Review ${due.length?'due cards':'all cards'}</button></div>`:''}</div>${!entries.length?'<div class="empty-state"><span class="empty-icon">✧</span><h2>A clean slate. A whole world.</h2><p>Play a round. Anything you miss—or answer with a hint—<br>comes here for a little more practice.</p><button class="primary" id="emptyPlay">Start a round <span>↗</span></button></div>':`<div class="inline-note">A correct unaided review schedules the card for tomorrow, then three days later, then seven days later. A fourth successful review clears it. You can practice early anytime.</div><div class="review-list">${entries.map(r=>{const c=byCode[r.code];return `<div class="review-item"><img src="${flag(c)}" alt=""><div><b>${esc(c.name)} · ${MODES[r.type][1]}</b><small>${r.due<=Date.now()?'Ready to revisit':'Next review '+new Date(r.due).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · ${r.stage}/4 successful reviews</small></div><button class="secondary" data-single-review="${r.key}">Practice ↗</button></div>`}).join('')}</div>`}`;
+ if($('#startReview'))$('#startReview').onclick=()=>startRound('mixed',due.length?due:entries,$('#reviewLength').value,true,{format:$('#reviewFormat').value});if($('#emptyPlay'))$('#emptyPlay').onclick=()=>setPage('play');$$('[data-single-review]').forEach(b=>b.onclick=()=>startRound('mixed',[progress.reviews[b.dataset.singleReview]],1,true,{format:$('#reviewFormat')?.value||'map'}));
 }
 function renderPassport(){
  const confident=countries.filter(c=>isConfident(c.code)).length;
@@ -253,19 +341,43 @@ function setupMap(world){
  const dots=countries.filter(c=>!represented.has(c.code)||c.area<3000);
  dotLayer=mapLayer.append('g');dotLayer.selectAll('circle').data(dots).join('circle').attr('class','country-dot').attr('data-code',c=>c.code).attr('cx',c=>countryLocatorPoint(c)[0]).attr('cy',c=>countryLocatorPoint(c)[1]).attr('r',3.4).on('click',(event,c)=>{event.stopPropagation();mapCountryClick(c.code)}).on('pointermove',(event,c)=>showTooltip(event,c)).on('pointerleave',hideTooltip);
  labelLayer=mapLayer.append('g');
- zoom=d3.zoom().scaleExtent([1,MAX_COUNTRY_ZOOM]).extent([[0,0],[1000,580]]).on('zoom',event=>{currentTransform=event.transform;mapLayer.attr('transform',event.transform);updateCountryLocators();labelLayer.selectAll('text').attr('y',c=>countryLocatorPoint(c)[1]-4/event.transform.k).style('font-size',`${14/event.transform.k}px`).style('stroke-width',`${1.5/event.transform.k}px`);renderGeography();renderAdminZoom()});
+ zoom=d3.zoom().scaleExtent([1,MAX_COUNTRY_ZOOM]).extent([[0,0],[1000,580]]).on('zoom',event=>{currentTransform=event.transform;mapLayer.attr('transform',event.transform);updateCountryLocators();renderLabels();renderGeography();renderAdminZoom()});
  svg.call(zoom).on('dblclick.zoom',null);mapReady=true;$('#mapLoading').hidden=true;paintMap();focusRegion();
 }
-function mapCountryClick(code){if(recallState){selectRecallTarget(code);return}if(session&&!session.finished){if(currentQuestion?.type==='map'&&!quizAnswered)answer(code);return}selectCountry(code,detailedCountries.has(code))}
+function mapCountryClick(code){if(recallState){selectRecallTarget(code);return}if(session&&!session.finished){if(currentQuestion?.type==='map'&&session.questionFormat==='map'&&!quizAnswered)answer(code);return}selectCountry(code,detailedCountries.has(code))}
 function showTooltip(event,c){if(recallState){hideTooltip();return}if(session&&!session.finished&&!quizAnswered){if(currentQuestion?.type==='map'){hideTooltip();return}if(currentQuestion?.type==='flag'||currentQuestion?.type==='region'){hideTooltip();return}}const box=$('#mapCanvas').getBoundingClientRect();const t=$('#tooltip');t.textContent=c.name;t.style.display='block';t.style.left=Math.min(event.clientX-box.left+12,box.width-145)+'px';t.style.top=Math.max(5,event.clientY-box.top-35)+'px'}
 function hideTooltip(){$('#tooltip').style.display='none'}
 function paintMap(){if(!mapReady)return;refreshContinentPicker();if(adminState){renderAdminMap();return}const codes=new Set(pool().map(c=>c.code));const q=currentQuestion;
- function cls(c){let s=c?'':' outside';if(c&&codes.has(c.code))s+=' in-region';if(c&&selected===c.code)s+=' selected';if(recallState&&c){if(codes.has(c.code)&&!recallState.found.includes(c.code)&&recallState.target!==c.code)s+=' recall-hidden';if(recallState.found.includes(c.code))s+=recallState.assisted.includes(c.code)?' reveal':' recalled';if(recallState.target===c.code)s+=' recall-target'}if(q&&c){if(quizAnswered&&c.code===q.c.code)s+=' correct';if(quizAnswered&&c.code===answerCode&&answerCode!==q.correct)s+=' wrong';if(!quizAnswered&&q.type==='border'&&c.code===q.c.code)s+=' target'}return s}
+ function cls(c){let s=c?'':' outside';if(c&&codes.has(c.code))s+=' in-region';if(c&&selected===c.code)s+=' selected';if(recallState&&c){if(codes.has(c.code)&&!recallState.found.includes(c.code)&&recallState.target!==c.code)s+=' recall-hidden';if(recallState.found.includes(c.code))s+=recallState.assisted.includes(c.code)?' reveal':' recalled';if(recallState.target===c.code)s+=' recall-target'}if(q&&c){if(quizAnswered&&c.code===q.c.code)s+=' correct';if(quizAnswered&&c.code===answerCode&&answerCode!==q.correct)s+=' wrong';if(!quizAnswered&&(q.type==='border'||q.type==='map'&&session?.questionFormat!=='map')&&c.code===q.c.code)s+=' target'}return s}
  mapLayer.selectAll('.land').attr('class',f=>'land'+cls(f.c));dotLayer.selectAll('circle').attr('class',c=>'country-dot'+cls(c));renderLabels();renderGeography();}
-function renderLabels(){if(!mapReady)return;if(adminState){renderAdminMap();return}let cs=[];if(showLabels&&!currentQuestion)cs=pool().filter(c=>region!=='World'&&c.area>15000);if(selected)cs.push(byCode[selected]);if(currentQuestion&&quizAnswered)cs=[currentQuestion.c,...(currentQuestion.type==='border'?currentQuestion.c.borders.map(x=>byCode[x]):[])];if(recallState)cs=recallState.found.map(k=>byCode[k]);cs=[...new Map(cs.map(c=>[c.code,c])).values()];labelLayer.selectAll('text').data(cs,c=>c.code).join('text').attr('class','country-label').attr('x',c=>countryLocatorPoint(c)[0]).attr('y',c=>countryLocatorPoint(c)[1]-4/currentTransform.k).style('font-size',`${14/currentTransform.k}px`).style('stroke-width',`${1.5/currentTransform.k}px`).text(c=>c.name);}
+function renderLabels(){
+ if(!mapReady||adminState)return;
+ const k=currentTransform.k;
+ let labels=[];
+ if(recallState)labels=recallState.found.map(code=>byCode[code]);
+ else if(currentQuestion&&quizAnswered){
+  labels=[currentQuestion.c,...(currentQuestion.type==='border'?currentQuestion.c.borders.map(code=>byCode[code]):[])];
+ }else if(showLabels&&!currentQuestion){
+  const occupied=[];
+  const candidates=pool().filter(c=>c.code!==selected&&c.area>Math.max(120,(region==='World'?500000:18000)/k**2)).sort((a,b)=>b.area-a.area);
+  if(selected)labels.push(byCode[selected]);
+  for(const country of [...labels,...candidates]){
+   const [cx,cy]=currentTransform.apply(countryLocatorPoint(country));
+   const w=country.name.length*7.1*mapLabelScale,h=16*mapLabelScale;
+   const box=[cx-w/2,cy-h,cx+w/2,cy+h/3];
+   if(country.code!==selected&&(box[0]<0||box[2]>1000||box[1]<0||box[3]>580||
+     occupied.some(other=>box[0]<other[2]+4&&box[2]>other[0]-4&&box[1]<other[3]+4&&box[3]>other[1]-4)))continue;
+   occupied.push(box);
+   if(country.code!==selected)labels.push(country);
+  }
+ }else if(selected)labels=[byCode[selected]];
+ labelLayer.selectAll('text').data(labels,c=>c.code).join('text').attr('class','country-label')
+  .attr('x',c=>countryLocatorPoint(c)[0]).attr('y',c=>countryLocatorPoint(c)[1]-4*mapLabelScale/k)
+  .style('font-size',`${14*mapLabelScale/k}px`).style('stroke-width',`${1.5*mapLabelScale/k}px`).text(c=>c.name);
+}
 function setLabels(){$('#labelsBtn').textContent=showLabels?'Names on':'Names off';$('#labelsBtn').setAttribute('aria-pressed',showLabels);$('#labelsBtn').disabled=!!(session&&!session.finished)||!!recallState;renderLabels()}
 function focusRegion(){if(!mapReady)return;currentCloseup=null;$('#countryContextBack').hidden=true;if(page==='learn'&&!selectedFeature)$('#mapTitle').textContent='THE INTERACTIVE ATLAS';if(adminState){applyTransform(d3.zoomIdentity);return}const wholeContinent=continentViewTransform(region);if(wholeContinent){applyTransform(wholeContinent);return}const p=pool();let fs=features.filter(f=>f.c&&p.some(c=>c.code===f.c.code));if(region==='World'||['Oceania','Polynesia','Micronesia','Melanesia','Asia','Eastern Asia','North America'].includes(region)||!fs.length){applyTransform(d3.zoomIdentity);return}const bounds=path.bounds({type:'FeatureCollection',features:fs});const [[x0,y0],[x1,y1]]=bounds;const k=Math.min(8,.85/Math.max((x1-x0)/1000,(y1-y0)/580));applyTransform(d3.zoomIdentity.translate(500-k*(x0+x1)/2,290-k*(y0+y1)/2).scale(Math.max(1,k)))}
-function focusCountry(code,maxScale=6,outlineMode=null){if(!mapReady)return;if(detailedCountries.has(code)&&zoomDetailedCountry(code,outlineMode))return;currentCloseup=null;$('#countryContextBack').hidden=true;const c=byCode[code];const f=features.find(f=>f.c?.code===code);const center=projection([c.latlng[1],c.latlng[0]]);let k=maxScale;if(f){const [[x0,y0],[x1,y1]]=path.bounds(f);k=Math.min(maxScale,.65/Math.max((x1-x0)/1000,(y1-y0)/580));k=Math.max(1,k)}applyTransform(d3.zoomIdentity.translate(500-k*center[0],290-k*center[1]).scale(k))}
+function focusCountry(code,maxScale=6,outlineMode=null,closeup=true){if(!mapReady)return;if(closeup&&detailedCountries.has(code)&&zoomDetailedCountry(code,outlineMode))return;currentCloseup=null;$('#countryContextBack').hidden=true;const c=byCode[code];const f=features.find(f=>f.c?.code===code);const center=projection([c.latlng[1],c.latlng[0]]);let k=maxScale;if(f){const [[x0,y0],[x1,y1]]=path.bounds(f);k=Math.min(maxScale,.65/Math.max((x1-x0)/1000,(y1-y0)/580));k=Math.max(1,k)}applyTransform(d3.zoomIdentity.translate(500-k*center[0],290-k*center[1]).scale(k))}
 function applyTransform(t){svg.call(zoom.transform,t);hideTooltip()}
 function openInfo(){$('#infoDialog').showModal()}
 async function init(){try{
@@ -273,15 +385,20 @@ async function init(){try{
  // Multiple/disputed capitals are learned in cards rather than ambiguous quizzes.
  // Capital exceptions use five core skills; no progress is granted automatically.
  $('#regionSelect').innerHTML=studyScopeOptions();$('#regionSelect').value=region;$('#regionSelect').onchange=()=>{if(recallState?.race){const {previousRegion}=recallState.race;region=$('#regionSelect').value;clearMapRaceLink();prepareMapRace(previousRegion,null);return}if(recallState)saveRecallBoard();region=$('#regionSelect').value;progress.region=region;selected=null;selectedFeature=null;persist();if(page==='recall'){startRecall();return}if(page==='play')renderSetup();else renderLearn();paintMap();focusRegion()};
- buildRecallIndex();initializeCountryOutlines(outlines);setupMap(w);initializeGeography(g);initializeAtlasTools();initializeFlashcards();initializeAppearance();initializePronunciation();refreshContinentPicker();renderLearn();updateStats();
- $$('[data-page]').forEach(b=>b.onclick=e=>{e.preventDefault();setPage(b.dataset.page)});$('.brand').onclick=e=>{e.preventDefault();setPage('learn')};$('.wordmark').onclick=e=>{e.preventDefault();setPage('learn')};$('#helpBtn').onclick=openInfo;$('#sourcesBtn').onclick=openInfo;$('.dialog-close').onclick=()=>$('#infoDialog').close();$('#infoDialog').onclick=e=>{if(e.target===$('#infoDialog')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.target.close()}};
+ buildRecallIndex();initializeCountryOutlines(outlines);setupMap(w);initializeGeography(g);initializeAtlasTools();initializeFlashcards();initializeAppearance();initializePronunciation();initializeMapControls();refreshContinentPicker();renderLearn();updateStats();
+ $$('[data-page]').forEach(b=>b.onclick=e=>{e.preventDefault();$('#mobileMore').open=false;setPage(b.dataset.page);
+  if(b.closest('.mobile-nav')&&page===(b.dataset.page==='study'?'play':b.dataset.page)){
+   const destination=['flashcards','review','passport','naming'].includes(page)?$('#'+page+'Page'):$('#workspace');
+   destination.scrollIntoView({block:'start'});
+  }});$('.brand').onclick=e=>{e.preventDefault();setPage('learn')};$('.wordmark').onclick=e=>{e.preventDefault();setPage('learn')};$('#helpBtn').onclick=openInfo;$('#sourcesBtn').onclick=openInfo;$('.dialog-close').onclick=()=>$('#infoDialog').close();$('#infoDialog').onclick=e=>{if(e.target===$('#infoDialog')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.target.close()}};
  $('#countryContextBack').onclick=focusRegion;$('#labelsBtn').onclick=()=>{showLabels=!showLabels;setLabels()};$('#zoomIn').onclick=()=>svg.call(zoom.scaleBy,1.6);$('#zoomOut').onclick=()=>svg.call(zoom.scaleBy,.625);$('#resetMap').onclick=()=>{if(adminState){focusRegion();return}if(selectedFeature){focusFeature(geoFeatures.find(f=>f.id===selectedFeature));return}if(recallState){focusRegion();return}if(currentQuestion&&!quizAnswered)focusRegion();else selected?focusCountry(selected):focusRegion()};
- document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName)||$('#infoDialog').open)return;if(!session||session.finished)return;if(e.key==='Enter'&&quizAnswered){e.preventDefault();$('#nextQuestion')?.click()}if(!quizAnswered&&/^[1-4]$/.test(e.key)&&currentQuestion.type!=='map'){const a=currentQuestion.choices[+e.key-1];if(a!==undefined)answer(a)}if(e.key.toLowerCase()==='h'&&!quizAnswered)showHint()});
+ document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName)||$('#infoDialog').open)return;if(!session||session.finished)return;if(e.key==='Enter'&&quizAnswered){e.preventDefault();$('#nextQuestion')?.click()}if(!quizAnswered&&/^[1-4]$/.test(e.key)&&session.questionFormat==='choice'){const a=session.answerOptions[+e.key-1];if(a)answer(a.value)}if(e.key.toLowerCase()==='h'&&!quizAnswered)showHint()});
  $('#atlasAccount').onclick=()=>$('#accountDialog').showModal();
  $('#accountDialog [data-close-account]').onclick=()=>$('#accountDialog').close();
  import('./progress-sync.js').then(sync=>{progressSync=sync;sync.connectProgressSync()}).catch(()=>{
   $('#accountSyncStatus').textContent='Account sync is unavailable. Guest progress is still saved on this browser.';
  });
  window.addEventListener('hashchange',openLinkedMapRace);openLinkedMapRace();
+ if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
 }catch(err){console.error(err);$('#mapLoading').textContent='The atlas couldn’t load. Please refresh to try again.';$('#sidePanel').innerHTML='<div class="panel-content"><h2>A small detour.</h2><p>The country data could not be loaded. Refresh the page to try again.</p><button class="primary" onclick="location.reload()">Try again ↻</button></div>'}}
 init();
