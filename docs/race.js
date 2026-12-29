@@ -2,6 +2,21 @@
 
 const MAP_RACE_RULES = '1';
 const MAP_RACE_BESTS = 'atlas-map-race-bests-v1';
+let raceLeaderboard;
+
+async function showRaceLeaderboard() {
+ const board = $('#raceLeaderboard');
+ const scope = region;
+ board.hidden = false;
+ $('#raceBoardTitle').textContent = `${scope} leaderboard`;
+ if (!raceLeaderboard) $('#raceBoardStatus').textContent = 'Loading fastest times…';
+ try {
+  raceLeaderboard ??= await import('./race-leaderboard.js');
+  if (page === 'race' && scope === region) raceLeaderboard.showLeaderboard(scope);
+ } catch {
+  if (page === 'race' && scope === region) $('#raceBoardStatus').textContent = 'The leaderboard is unavailable. You can still race and share challenge links.';
+ }
+}
 
 function parseMapRaceLink(hash, scopes) {
  const query = new URLSearchParams(hash.slice(1));
@@ -91,6 +106,7 @@ function prepareMapRace(previousRegion, rival) {
   race: {startedAt: null, time: null, clock: null, previousRegion, rival}
  };
  refreshMapRace();
+ showRaceLeaderboard();
  renderMapRacePanel();
  paintMap();
  setLabels();
@@ -109,6 +125,8 @@ function refreshMapRace() {
 }
 
 function leaveMapRace() {
+ raceLeaderboard?.closeLeaderboard();
+ $('#raceLeaderboard').hidden = true;
  const race = recallState.race;
  clearInterval(race.clock);
  recallState = null;
@@ -150,6 +168,7 @@ function renderMapRacePanel() {
    <p>${finished ? mapRaceResult(race.time, race.rival) : `Name all ${goal} in any order. Your timer starts when you press Start race.`}</p>
    <button type="button" class="primary" id="raceStart">${finished ? 'Race again' : 'Start race'}</button>
    <button type="button" class="secondary" id="raceShare">${finished ? 'Copy time to challenge a friend' : 'Copy invite link'}</button>
+   <a class="race-board-link" href="#raceLeaderboard">View leaderboard</a>
    <div id="raceShareArea" hidden>
     <label for="raceShareLink">Share this link</label>
     <input id="raceShareLink" class="recall-input" readonly>
@@ -174,6 +193,11 @@ function renderMapRacePanel() {
    startMapRace();
   };
   $('#raceShare').onclick = shareMapRace;
+  $('.race-board-link').onclick = event => {
+   event.preventDefault();
+   $('#raceLeaderboard').scrollIntoView({behavior:'smooth', block:'start'});
+   $('#raceBoardTitle').focus({preventScroll:true});
+  };
  }
 }
 
@@ -210,6 +234,14 @@ function submitMapRaceGuess() {
   }
   $('#regionSelect').disabled = false;
   renderMapRacePanel();
+  if (raceLeaderboard) {
+   raceLeaderboard.postScore({region, timeMs: race.time});
+  } else {
+   const finishedScope = region;
+   import('./race-leaderboard.js').then(leaderboard => {
+    if (recallState?.race === race) leaderboard.postScore({region: finishedScope, timeMs: race.time});
+   }).catch(() => {});
+  }
   $('#raceShare').focus({preventScroll:true});
   return;
  }

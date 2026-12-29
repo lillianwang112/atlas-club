@@ -32,3 +32,59 @@
 .race-panel .recall-feedback {
  min-height: 3em;
 }
+
+.race-board {
+ margin-top: 1.5rem;
+ padding: clamp(1rem, 3vw, 2rem);
+ border: 1px solid var(--line);
+ border-radius: 14px;
+ background: var(--panel);
+ scroll-margin-top: 1rem;
+}
+
+.race-board h2 {
+ margin-top: 0;
+}
+
+.race-board :is(p, label, input, button, th, td), .race-panel .race-board-link {
+ font-size: .94rem;
+}
+
+.race-board table {
+ width: 100%;
+ border-collapse: collapse;
+ text-align: left;
+}
+
+.race-board :is(th, td) {
+ padding: .7rem .5rem;
+ border-bottom: 1px solid var(--line);
+}
+
+.race-board :is(th, td):last-child {
+ text-align: right;
+ font-variant-numeric: tabular-nums;
+ white-space: nowrap;
+}
+
+.race-board td:nth-child(2) {
+ overflow-wrap: anywhere;
+}
+
+.race-board form:not([hidden]) {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ gap: .5rem;
+ margin-top: .75rem;
+}
+
+.race-board .recall-input {
+ width: min(100%, 15rem);
+}
+
+.race-panel .race-board-link {
+ display: inline-block;
+ margin-top: .85rem;
+ color: var(--green);
+}

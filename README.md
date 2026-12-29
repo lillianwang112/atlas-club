@@ -10,6 +10,12 @@ Choose World or any study region, then start with a blank map. Type country name
 
 Share an invite to play the same map, or send your finish time as a challenge. Friends can play whenever they’re ready and share their time back. Challenge links carry the region and optional time and work without accounts or a server. Times are self-reported by each browser and are intended for friendly competition.
 
+### Shared leaderboard
+
+Map Race shows the fastest 25 players for the current region. Visitors can browse the board and race as guests. Players can sign in with Google and choose a public racing name to post their best times automatically. Leaderboard times are timed in the browser and are intended for friendly competition.
+
+The web app is served by GitHub Pages. Firebase Authentication and Firestore support the leaderboard in project `atlas-club-lillianwang112`. The public browser configuration lives in `docs/race-firebase-config.js`. Deploy updates to the database permissions with `firebase deploy --only firestore:rules --project atlas-club-lillianwang112`. Rules gate writes to the matching Google account, limit public queries to 25 results, and only accept improvements to a player’s best.
+
 To run locally, use `python3 -m http.server 8000 --directory docs` and visit `http://localhost:8000/`. Run `node checks.cjs` for the geography and quiz checks.
 
 ## Features
