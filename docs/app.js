@@ -38,7 +38,7 @@ function persist(){if(progressSync?.saveAccountProgress(progress))return;try{loc
 function applyAtlasProgress(data,{switchAccount=false,loadRegion=false,signedIn=true}={}){
  if(switchAccount){
   progressAccountOpen=signedIn;
-  if(page!=='race'){
+  if(!['race','stack'].includes(page)){
    session=null;currentQuestion=null;recallState=null;flashState=null;namingState=null;
    if(adminState)exitAdmin(false);
   }
@@ -51,7 +51,7 @@ function applyAtlasProgress(data,{switchAccount=false,loadRegion=false,signedIn=
   else if(scope!==region){region=scope;$('#regionSelect').value=scope;loadRegion=true}
  }
  updateStats();
- if(switchAccount&&page!=='race'){
+ if(switchAccount&&!['race','stack'].includes(page)){
   setPage(page==='passport'?'passport':'learn');
  }else if(page==='passport'){
   if(previous.answered!==progress.answered||previous.correct!==progress.correct
@@ -109,6 +109,7 @@ function markDay(){if(!progress.days.includes(today()))progress.days.push(today(
 function streak(){let n=0,d=new Date();if(!progress.days.includes(today()))d.setDate(d.getDate()-1);while(progress.days.includes(d.toLocaleDateString('en-CA'))){n++;d.setDate(d.getDate()-1)}return n}
 function updateStats(){const n=countries.filter(c=>isConfident(c.code)).length;$('#learnedCount').textContent=n;$('#xp').textContent=`${progress.xp.toLocaleString()} XP`;$('#streak').textContent=`✦ ${streak()} day streak`;$('#reviewCount').textContent=reviewEntries().length;$('#railCount').textContent=reviewEntries().length||'';$('#progressCaption').textContent=progress.visited.length?`${progress.visited.length} explored · ${n} confident. Keep going.`:'Every country starts with a little curiosity.'}
 function setPage(p, invite=null){
+ if(page==='stack'&&p!=='stack')leaveAtlasStack();
  if(p==='study'){
   setPage('play', {spaced: true});
   return;
@@ -129,6 +130,7 @@ function setPage(p, invite=null){
   if(activeMapRace()&&!confirm('Leave this race? Your current attempt will be discarded.'))return;
   leaveMapRace();
  }
+ if(p==='stack'){openAtlasStack();return}
  if(p==='naming'){openNaming();return}stopAtlasAudio();$('#namingPage').hidden=true;
  if(p==='flashcards'){openFlashcards();return}$('#flashcardsPage').hidden=true;
  if(adminState&&handleAdminPage(p, invite?.spaced===true))return;
@@ -388,7 +390,7 @@ async function init(){try{
  buildRecallIndex();initializeCountryOutlines(outlines);setupMap(w);initializeGeography(g);initializeAtlasTools();initializeFlashcards();initializeAppearance();initializePronunciation();initializeMapControls();refreshContinentPicker();renderLearn();updateStats();
  $$('[data-page]').forEach(b=>b.onclick=e=>{e.preventDefault();$('#mobileMore').open=false;setPage(b.dataset.page);
   if(b.closest('.mobile-nav')&&page===(b.dataset.page==='study'?'play':b.dataset.page)){
-   const destination=['flashcards','review','passport','naming'].includes(page)?$('#'+page+'Page'):$('#workspace');
+   const destination=['flashcards','review','passport','naming','stack'].includes(page)?$('#'+page+'Page'):$('#workspace');
    destination.scrollIntoView({block:'start'});
   }});$('.brand').onclick=e=>{e.preventDefault();setPage('learn')};$('.wordmark').onclick=e=>{e.preventDefault();setPage('learn')};$('#helpBtn').onclick=openInfo;$('#sourcesBtn').onclick=openInfo;$('.dialog-close').onclick=()=>$('#infoDialog').close();$('#infoDialog').onclick=e=>{if(e.target===$('#infoDialog')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.target.close()}};
  $('#countryContextBack').onclick=focusRegion;$('#labelsBtn').onclick=()=>{showLabels=!showLabels;setLabels()};$('#zoomIn').onclick=()=>svg.call(zoom.scaleBy,1.6);$('#zoomOut').onclick=()=>svg.call(zoom.scaleBy,.625);$('#resetMap').onclick=()=>{if(adminState){focusRegion();return}if(selectedFeature){focusFeature(geoFeatures.find(f=>f.id===selectedFeature));return}if(recallState){focusRegion();return}if(currentQuestion&&!quizAnswered)focusRegion();else selected?focusCountry(selected):focusRegion()};
@@ -398,7 +400,8 @@ async function init(){try{
  import('./progress-sync.js').then(sync=>{progressSync=sync;sync.connectProgressSync()}).catch(()=>{
   $('#accountSyncStatus').textContent='Account sync is unavailable. Guest progress is still saved on this browser.';
  });
- window.addEventListener('hashchange',openLinkedMapRace);openLinkedMapRace();
+ const openLinkedActivity=()=>{if(location.hash==='#stack')setPage('stack');else openLinkedMapRace()};
+ window.addEventListener('hashchange',openLinkedActivity);openLinkedActivity();
  if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
 }catch(err){console.error(err);$('#mapLoading').textContent='The atlas couldn’t load. Please refresh to try again.';$('#sidePanel').innerHTML='<div class="panel-content"><h2>A small detour.</h2><p>The country data could not be loaded. Refresh the page to try again.</p><button class="primary" onclick="location.reload()">Try again ↻</button></div>'}}
 init();

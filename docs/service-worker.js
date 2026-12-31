@@ -1,4 +1,4 @@
-const CACHE = 'atlas-club-shell-v1';
+const CACHE = 'atlas-club-shell-v2';
 const SHELL = [
  "./",
  "./admin.js",
@@ -9,6 +9,7 @@ const SHELL = [
  "./country-outlines.json",
  "./extensions.js",
  "./flashcards.js",
+ "./flash-motion.css",
  "./geography.js",
  "./geography.json",
  "./manifest.webmanifest",
@@ -23,10 +24,14 @@ const SHELL = [
  "./recall.js",
  "./regions.js",
  "./statistics.json",
+ "./stack-game.js",
+ "./stack-game.css",
  "./study.js",
  "./style.css",
  "./theme.css",
  "./vendor/d3.min.js",
+ "./vendor/matter.min.js",
+ "./vendor/decomp.min.js",
  "./vendor/topojson.min.js",
  "./world.json",
  "./icons/atlas-180.png",

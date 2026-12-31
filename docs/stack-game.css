@@ -1,0 +1,30 @@
+.stack-open :is(.intro,.global-search,.audio-settings) { display:none; }
+.stack-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; margin:1rem 0; }
+.stack-heading h1 { font-size:clamp(2rem,5vw,3.3rem); line-height:1; margin:0 0 .4rem; }
+.stack-heading p { color:var(--muted); font-size:.95rem; margin:0; }
+.stack-layout { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(16rem,1fr); align-items:start; gap:1rem; }
+.stack-board { overflow:hidden; border-radius:15px; background:radial-gradient(ellipse at 48% 40%,#204e40,#122b27 78%); color:#e5f1e7; }
+.stack-stats { display:flex; justify-content:space-around; gap:.3rem; background:#0f2a25; padding:.65rem; font-size:.83rem; }
+.stack-stats strong { margin-inline-start:.15rem; color:#ffdfa6; font-variant-numeric:tabular-nums; white-space:nowrap; }
+#stackCanvas { display:block; max-width:100%; height:auto; margin:0 auto; touch-action:pan-y; }
+.stack-panel { border-radius:15px; border:1px solid var(--line); background:var(--panel); padding:1rem 1.15rem; }
+.stack-panel h2 { font-size:clamp(1.2rem,3vw,1.6rem); margin:.1rem 0 .7rem; line-height:1.2; }
+.stack-panel p { font-size:.92rem; line-height:1.45; }
+.stack-panel :is(label,select,button) { font-size:.92rem; }
+.stack-panel label { display:block; font-weight:650; margin:.65rem 0 .25rem; }
+.stack-panel select { width:100%; min-width:0; min-height:44px; }
+.stack-panel .primary { min-height:44px; margin-top:.7rem; }
+.stack-panel input[type=range] { width:100%; min-width:0; accent-color:var(--green); min-height:36px; }
+.stack-turn-controls { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.55rem; }
+.stack-options { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
+.stack-panel button.secondary { min-height:44px; overflow-wrap:anywhere; }
+.stack-pack-name { font-weight:650; color:var(--green); margin:.1rem 0 .45rem; }
+#stackStatus:empty { display:none; }
+@media(max-width:720px) {
+ .stack-heading { margin:.35rem 0 .7rem; }
+ .stack-heading p { font-size:.85rem; }
+ .stack-heading button { min-height:40px; white-space:nowrap; }
+ .stack-layout { grid-template-columns:minmax(0,1fr); gap:.65rem; }
+ #stackCanvas { width:auto; max-height:36svh; }
+ .stack-panel { padding:.8rem; }
+}

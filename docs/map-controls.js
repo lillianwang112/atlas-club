@@ -90,16 +90,10 @@ function rateFlashSwipe(grade){
  const state=flashState,card=flashCurrent();
  if(!state||!card||state.finished)return;
  if(state.style==='type'&&grade==='known'&&!state.face.checked){
-  if(!state.face.flipped){state.face.revealed=true;state.face.flipped=true;renderFlashStage();return}
+  if(!state.face.flipped){state.face.revealed=true;state.face.flipped=true;updateFlashFace();return}
   grade='again';
  }
- state.swipeRetries??=new Set();
- gradeFlashCard(grade,false);
- if(grade==='again'&&!state.swipeRetries.has(card.key)){
-  state.swipeRetries.add(card.key);
-  state.cards.splice(state.index+4,0,card);
- }
- moveFlashCard(1);
+ commitFlashRating(grade);
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
   $('#flashCard')?.animate([{opacity:.3,transform:`translateX(${grade==='known'?-26:26}px)`},{opacity:1,transform:'translateX(0)'}],{duration:180,easing:'ease-out'});
  }
